@@ -1,0 +1,189 @@
+{
+  "ver": "0.1",
+  "renderpass": [
+    {
+      "outputs": [],
+      "inputs": [],
+      "code": "// -----------------------------------------------------------------------------\n// Purwins (1999) + Ignition-Free Attraction: Snell Refraction & Waterfall Flow\n// FAST SHADERTOY EDITION: 4 Full PDE Steps/Frame @ DT=0.135 (~6.4x speed!)\n//   - Single-pass 81-tap stride-3 circular Gaussian for (c, a) [98.1% mass]\n//   - Single-pass 29-tap stride-2 circular Gaussian for dip (d)\n//   - Early-out outside 224x128 sub-grid => 60-120 FPS on Shadertoy\n//\n// Controls (Shadertoy):\n//   Click + Drag : Launch a new glider in the drag direction\n//   Edit #defines below to switch modes/presets/views cleanly:\n//     SIM_MODE   : 0 = OFF (Plain Purwins), 1 = Opt1 Snell Refraction,\n//                  2 = Opt2 Waterfall Flow (default), 3 = Both Combined\n//     PRESET     : 0 = Closed Ring (8), 1 = Convoy Test,\n//                  2 = 12-Glider Swarm, 3 = Grazing Collision\n//     VIEW_MODE  : 0 = Dip + Waterfall Arrows, 1 = Classic Purwins HSV, 2 = 4-Split\n//     SHOW_ARROWS: 1 = Golden Waterfall Inflow Arrows v = +beta*grad(d)\n// -----------------------------------------------------------------------------\n\n#define SIM_MODE    2\n#define PRESET      0\n#define VIEW_MODE   0\n#define SHOW_ARROWS 1\n\nconst ivec2 SZ       = ivec2(224, 128);\nconst float P_DA     = 0.00015;\nconst float P_DB     = 0.00015;\nconst float P_LAM    = 2.0;\nconst float P_K1     = -6.92;\nconst float P_TAU    = 48.0;\nconst float P_DX     = 0.0095;\nconst float P_DT     = 0.135;     // 1.59x larger DT x 4 full buffers/frame = ~6.4x native speed!\nconst float INV_6DX2 = 1.0 / (6.0 * P_DX * P_DX);\nconst float A_REST   = -0.8438;\nconst float E_DT     = 0.8737159;\n\n// Tunable parameters (4-Gate C-verified)\nconst float REF_STR  = 8.0;       // Opt 1: Snell / Thermal Refraction strength\nconst float FLOW_STR = 1.75;      // Opt 2: Waterfall Inflow strength (auto-scaled for P_DT)\nconst float TAU_D    = 14.0;      // Dip / Cold-Lens memory timescale\nconst float P_K3     = 8.50;      // Purwins 64x fast outer thinning buffer\n\n// Exact precomputed 2D Gaussian kernel constants for P_DT = 0.135\nconst float INV_2SC2 = 0.0174093;\nconst float INV_2SA2 = 0.0348187;\nconst float INV_2SD2 = 0.0919839;\nconst float INV_SC   = 0.0508216;\nconst float INV_SA   = 0.0997857;\nconst float INV_SD   = 0.1214973;\n\nivec2 wrapC(ivec2 p) {\n    ivec2 m = p % SZ;\n    return ivec2(m.x < 0 ? m.x + SZ.x : m.x, m.y < 0 ? m.y + SZ.y : m.y);\n}\n\nvec4 fetchC(sampler2D ch, ivec2 p) {\n    return texelFetch(ch, wrapC(p), 0);\n}\n\nvoid addGlider(vec2 p, vec2 cpos, float ang, inout float a, inout float b) {\n    vec2 d = p - cpos;\n    vec2 szf = vec2(SZ);\n    d -= szf * round(d / szf);\n    vec2 dir = vec2(cos(ang), sin(ang));\n    float ra = length(d);\n    float rb = length(d + 2.0 * dir);\n    a += 2.30 * exp(-(ra * ra) / (2.2 * 2.2));\n    b += 0.45 * exp(-(rb * rb) / (2.6 * 2.6));\n}\n\nvec4 initPreset(vec2 p) {\n    float a = A_REST, b = A_REST;\n    vec2 ctr = 0.5 * vec2(SZ);\n#if PRESET == 0\n    // Closed Ring (8 gliders on R=24 -> orbits continuously in Mode 2, flies apart in Mode 0!)\n    for (int g = 0; g < 8; g++) {\n        float th = float(g) * (6.2831853 / 8.0);\n        addGlider(p, ctr + 24.0 * vec2(cos(th), sin(th)), th + 1.5707963, a, b);\n    }\n#elif PRESET == 1\n    // Staggered off-axis Convoy Test (followers lock dead-on to leader's centerline!)\n    addGlider(p, vec2( 96.0, 64.0),  0.00, a, b);\n    addGlider(p, vec2( 76.0, 70.0),  0.00, a, b);\n    addGlider(p, vec2( 56.0, 58.0),  0.00, a, b);\n    addGlider(p, vec2(170.0, 96.0), -2.65, a, b);\n    addGlider(p, vec2(192.0, 88.0), -2.65, a, b);\n#elif PRESET == 2\n    // 12-Glider omnidirectional swarm\n    vec2 szf = vec2(SZ);\n    for (int g = 0; g < 12; g++) {\n        float gf = float(g) + 0.5;\n        vec2 cp = fract(vec2(0.5) + gf * vec2(0.75487767, 0.56984029)) * szf;\n        addGlider(p, cp, float(g) * 2.39996323, a, b);\n    }\n#else\n    // Grazing head-on collisions (proves zero Barkley mergers!)\n    addGlider(p, vec2( 66.0, 62.0),  0.00, a, b);\n    addGlider(p, vec2(158.0, 67.0),  3.14159, a, b);\n    addGlider(p, vec2(110.0, 26.0),  1.5708, a, b);\n    addGlider(p, vec2(115.0,102.0), -1.5708, a, b);\n#endif\n    return vec4(a, b, A_REST, 0.0);\n}\n\n// One complete PDE substep in a single buffer pass (run in A -> B -> C -> D = 4 full steps/frame!)\nvec4 stepFull(sampler2D chPrev, ivec2 p, int frame, vec4 mouse, vec2 res, bool useMouse) {\n    if (frame == 0) return initPreset(vec2(p) + 0.5);\n\n    // 1. 81-tap stride-3 circular 2D Gaussian blur for (c, a)\n    float cb = 0.0, ab = 0.0;\n    for (int oy = -15; oy <= 15; oy += 3) {\n        for (int ox = -15; ox <= 15; ox += 3) {\n            int r2 = ox * ox + oy * oy;\n            if (r2 > 225) continue;\n            vec4 st = fetchC(chPrev, p + ivec2(ox, oy));\n            float fr2 = float(r2);\n            cb += exp(-fr2 * INV_2SC2) * st.z;\n            ab += exp(-fr2 * INV_2SA2) * st.x;\n        }\n    }\n    cb *= INV_SC;\n    ab *= INV_SA;\n\n    // 2. 29-tap stride-2 circular 2D Gaussian blur for Dip/Lens field (d)\n    float dbBlur = 0.0;\n    for (int oy = -6; oy <= 6; oy += 2) {\n        for (int ox = -6; ox <= 6; ox += 2) {\n            int r2 = ox * ox + oy * oy;\n            if (r2 > 36) continue;\n            dbBlur += exp(-float(r2) * INV_2SD2) * fetchC(chPrev, p + ivec2(ox, oy)).w;\n        }\n    }\n    dbBlur *= INV_SD;\n\n    // 3. 9-point isotropic Mehrstellen Laplacian + upwind Waterfall advection\n    vec4 sC = fetchC(chPrev, p);\n    vec4 sR = fetchC(chPrev, p + ivec2( 1, 0));\n    vec4 sL = fetchC(chPrev, p + ivec2(-1, 0));\n    vec4 sU = fetchC(chPrev, p + ivec2( 0, 1));\n    vec4 sD = fetchC(chPrev, p + ivec2( 0,-1));\n    vec4 crn = fetchC(chPrev, p + ivec2( 1, 1)) + fetchC(chPrev, p + ivec2(-1, 1))\n             + fetchC(chPrev, p + ivec2( 1,-1)) + fetchC(chPrev, p + ivec2(-1,-1));\n    vec2 lapAB = (4.0 * (sR.xy + sL.xy + sU.xy + sD.xy) + crn.xy - 20.0 * sC.xy) * INV_6DX2;\n\n    float ai = sC.x, bi = sC.y, ci = sC.z, di = sC.w;\n\n    float refS  = (SIM_MODE == 1) ? REF_STR  : ((SIM_MODE == 3) ? 0.55 * REF_STR  : 0.0);\n    float flowS = (SIM_MODE == 2) ? FLOW_STR : ((SIM_MODE == 3) ? 0.80 * FLOW_STR : 0.0);\n    float flowEff = flowS * (P_DT / 0.085);\n\n    // Option 1: Snell / Thermal Refraction (zero ignition!)\n    float rLoc = clamp(1.0 / (1.0 + refS * max(di, 0.0)), 0.20, 1.0);\n\n    // Option 2: Waterfall Inflow Advection v = +flowEff * grad(d) (zero ignition!)\n    vec2 v = (flowEff > 0.0)\n        ? clamp(flowEff * 0.5 * vec2(sR.w - sL.w, sU.w - sD.w), vec2(-0.40), vec2(0.40))\n        : vec2(0.0);\n    vec3 dfX = (v.x > 0.0) ? (sC.xyz - sL.xyz) : (sR.xyz - sC.xyz);\n    vec3 dfY = (v.y > 0.0) ? (sC.xyz - sD.xyz) : (sU.xyz - sC.xyz);\n    vec3 adv = -(v.x * dfX + v.y * dfY);\n\n    float da = rLoc * (P_DA * lapAB.x + P_LAM * ai - ai * ai * ai - bi - P_K3 * ci + P_K1);\n    float db = rLoc * ((P_DB * lapAB.y + ai - bi) / P_TAU);\n    float cFull = E_DT * cb + (1.0 - E_DT) * ab;\n\n    float aNext = clamp(ai + P_DT * da + adv.x, -3.5, 3.5);\n    float bNext = clamp(bi + P_DT * db + adv.y, -3.5, 3.5);\n    float cNext = clamp(ci + rLoc * (cFull - ci) + adv.z, -3.5, 3.5);\n\n    float decayD = exp(-P_DT / TAU_D);\n    float srcD   = 0.5 * max(ai - A_REST, 0.0) + 2.5 * max(bi - A_REST, 0.0);\n    float dNext  = clamp(decayD * dbBlur + (1.0 - decayD) * srcD, 0.0, 2.0);\n\n    if (useMouse && mouse.z > 0.0) {\n        vec2 m0 = abs(mouse.zw) / max(res, vec2(1.0)) * vec2(SZ);\n        vec2 m1 = mouse.xy / max(res, vec2(1.0)) * vec2(SZ);\n        vec2 dm = m1 - m0;\n        if (length(dm) > 2.0 && length((vec2(p) + 0.5) - m1) < 10.0) {\n            addGlider(vec2(p) + 0.5, m1, atan(dm.y, dm.x), aNext, bNext);\n        }\n    }\n    return vec4(aNext, bNext, cNext, dNext);\n}\n",
+      "name": "Common",
+      "description": "",
+      "type": "common"
+    },
+    {
+      "outputs": [
+        {
+          "channel": 0,
+          "id": "4dfGRr"
+        }
+      ],
+      "inputs": [
+        {
+          "channel": 0,
+          "type": "texture",
+          "id": "XdfGR8",
+          "filepath": "/media/previz/buffer03.png",
+          "sampler": {
+            "filter": "nearest",
+            "wrap": "clamp",
+            "vflip": "true",
+            "srgb": "false",
+            "internal": "byte",
+            "anisotropy": 1
+          }
+        }
+      ],
+      "code": "// Image \u2014 16-tap Bicubic Catmull-Rom display of Buffer D + Waterfall Inflow Arrows\nvec4 sampleBicubic(sampler2D ch, vec2 uv) {\n    vec2 p = fract(uv) * vec2(SZ);\n    vec2 pf = floor(p - 0.5) + 0.5;\n    vec2 f = p - pf, f2 = f * f, f3 = f2 * f;\n    vec2 w0 = -0.5*f3 + f2 - 0.5*f;\n    vec2 w1 =  1.5*f3 - 2.5*f2 + 1.0;\n    vec2 w2 = -1.5*f3 + 2.0*f2 + 0.5*f;\n    vec2 w3 =  0.5*f3 - 0.5*f2;\n    ivec2 base = ivec2(floor(p - 0.5));\n    float wx[4] = float[4](w0.x, w1.x, w2.x, w3.x);\n    float wy[4] = float[4](w0.y, w1.y, w2.y, w3.y);\n    vec4 sy = vec4(0.0);\n    for (int j = -1; j <= 2; j++) {\n        vec4 sx = vec4(0.0);\n        for (int i = -1; i <= 2; i++) sx += wx[i+1] * fetchC(ch, base + ivec2(i, j));\n        sy += wy[j+1] * sx;\n    }\n    return sy;\n}\n\nvec3 hsv2rgb(vec3 c) {\n    vec3 p = abs(fract(c.xxx + vec3(0.0, 2.0/3.0, 1.0/3.0)) * 6.0 - 3.0);\n    return c.z * mix(vec3(1.0), clamp(p - 1.0, 0.0, 1.0), c.y);\n}\n\nfloat sdSeg(vec2 p, vec2 a, vec2 b) {\n    vec2 pa = p - a, ba = b - a;\n    return length(pa - ba * clamp(dot(pa, ba) / max(dot(ba, ba), 1e-6), 0.0, 1.0));\n}\n\nfloat arrowMask(vec2 lp, vec2 dir, float mag) {\n    float hl = mix(0.12, 0.36, mag), hd = mix(0.07, 0.14, mag);\n    vec2 s = vec2(-dir.y, dir.x), tip = dir * hl;\n    float d = min(sdSeg(lp, -tip, tip),\n              min(sdSeg(lp, tip, tip - dir*hd + s*hd*0.65),\n                  sdSeg(lp, tip, tip - dir*hd - s*hd*0.65)));\n    return 1.0 - smoothstep(0.035, 0.075, d);\n}\n\nvoid mainImage(out vec4 fragColor, in vec2 fragCoord) {\n    vec2 uv = fragCoord / max(iResolution.xy, vec2(1.0));\n\n#if VIEW_MODE == 2\n    vec2 q = fract(uv * 2.0);\n    vec4 st = sampleBicubic(iChannel0, q);\n    vec3 col = vec3(0.04);\n    if (uv.x < 0.5 && uv.y >= 0.5) {\n        float t = clamp((st.x + 1.1) / 2.4, 0.0, 1.0);\n        col = mix(vec3(0.05, 0.06, 0.09), vec3(1.0, 0.45, 0.10), smoothstep(0.15, 0.72, t));\n        col = mix(col, vec3(1.0, 0.96, 0.80), smoothstep(0.72, 1.0, t));\n    } else if (uv.x >= 0.5 && uv.y >= 0.5) {\n        col = mix(vec3(0.04, 0.06, 0.10), vec3(0.10, 0.55, 1.0), clamp((st.y - A_REST) * 2.6, 0.0, 1.0));\n    } else if (uv.x < 0.5 && uv.y < 0.5) {\n        col = mix(vec3(0.05, 0.04, 0.09), vec3(0.72, 0.25, 0.98), clamp((st.z - A_REST) * 10.0, 0.0, 1.0));\n    } else {\n        col = mix(vec3(0.03, 0.06, 0.09), vec3(0.04, 0.82, 0.96), clamp(st.w * 7.5, 0.0, 1.0));\n    }\n    vec2 dl = abs(uv - 0.5) * iResolution.xy;\n    if (min(dl.x, dl.y) < 1.0) col = vec3(0.32);\n    fragColor = vec4(clamp(col, 0.0, 1.0), 1.0);\n    return;\n#endif\n\n    vec4 st = sampleBicubic(iChannel0, uv);\n    float a = st.x, c = st.z, d = st.w;\n\n#if VIEW_MODE == 1\n    float t = clamp((a + 1.5) / 3.0, 0.0, 1.0);\n    fragColor = vec4(hsv2rgb(vec3((1.0 - t) * (2.0 / 3.0), 0.92, 0.95)), 1.0);\n#else\n    vec3 col = vec3(0.04, 0.05, 0.075);\n    float dip = clamp(d * 7.5, 0.0, 1.0);\n    col = mix(col, vec3(0.03, 0.28, 0.62), smoothstep(0.04, 0.55, dip) * 0.85);\n    col = mix(col, vec3(0.05, 0.72, 0.92), smoothstep(0.45, 1.00, dip) * 0.75);\n    col = mix(col, vec3(0.55, 0.18, 0.82), smoothstep(0.10, 0.95, clamp((c - A_REST) * 10.0, 0.0, 1.0)) * 0.45);\n    float core = smoothstep(-0.55, 1.10, a);\n    vec3 cc = mix(vec3(0.95, 0.18, 0.06), vec3(1.0, 0.82, 0.24), smoothstep(0.25, 0.78, core));\n    cc = mix(cc, vec3(1.0, 0.98, 0.92), smoothstep(0.78, 1.0, core));\n    col = mix(col, cc, smoothstep(0.05, 0.55, core));\n\n#if SHOW_ARROWS == 1 && SIM_MODE != 0\n    vec2 ag = uv * (vec2(SZ) * 0.20);\n    ivec2 ac = ivec2(floor(ag)) * 5 + 2;\n    vec2 gd = 0.5 * vec2(fetchC(iChannel0, ac + ivec2(1,0)).w - fetchC(iChannel0, ac - ivec2(1,0)).w,\n                         fetchC(iChannel0, ac + ivec2(0,1)).w - fetchC(iChannel0, ac - ivec2(0,1)).w);\n    float mg = clamp(length(gd) * 95.0, 0.0, 1.0);\n    if (mg > 0.10) {\n        col = mix(col, vec3(1.0, 0.92, 0.48), 0.78 * smoothstep(0.10, 0.45, mg) * arrowMask(fract(ag) - 0.5, normalize(gd), mg));\n    }\n#endif\n    fragColor = vec4(clamp(col, 0.0, 1.0), 1.0);\n#endif\n}\n",
+      "name": "Image",
+      "description": "",
+      "type": "image"
+    },
+    {
+      "outputs": [
+        {
+          "channel": 0,
+          "id": "4dXGR8"
+        }
+      ],
+      "inputs": [
+        {
+          "channel": 0,
+          "type": "texture",
+          "id": "XdfGR8",
+          "filepath": "/media/previz/buffer03.png",
+          "sampler": {
+            "filter": "nearest",
+            "wrap": "clamp",
+            "vflip": "true",
+            "srgb": "false",
+            "internal": "byte",
+            "anisotropy": 1
+          }
+        }
+      ],
+      "code": "// Buffer A \u2014 Substep 1 of 4 (reads Buffer D)\nvoid mainImage(out vec4 fragColor, in vec2 fragCoord) {\n    ivec2 p = ivec2(floor(fragCoord));\n    if (p.x >= SZ.x || p.y >= SZ.y) { fragColor = vec4(0.0); return; }\n    fragColor = stepFull(iChannel0, p, iFrame, iMouse, iResolution.xy, true);\n}\n",
+      "name": "Buffer A",
+      "description": "",
+      "type": "buffer"
+    },
+    {
+      "outputs": [
+        {
+          "channel": 0,
+          "id": "XsXGR8"
+        }
+      ],
+      "inputs": [
+        {
+          "channel": 0,
+          "type": "texture",
+          "id": "4dXGR8",
+          "filepath": "/media/previz/buffer00.png",
+          "sampler": {
+            "filter": "nearest",
+            "wrap": "clamp",
+            "vflip": "true",
+            "srgb": "false",
+            "internal": "byte",
+            "anisotropy": 1
+          }
+        }
+      ],
+      "code": "// Buffer B \u2014 Substep 2 of 4 (reads Buffer A)\nvoid mainImage(out vec4 fragColor, in vec2 fragCoord) {\n    ivec2 p = ivec2(floor(fragCoord));\n    if (p.x >= SZ.x || p.y >= SZ.y) { fragColor = vec4(0.0); return; }\n    fragColor = stepFull(iChannel0, p, iFrame, iMouse, iResolution.xy, false);\n}\n",
+      "name": "Buffer B",
+      "description": "",
+      "type": "buffer"
+    },
+    {
+      "outputs": [
+        {
+          "channel": 0,
+          "id": "4sXGR8"
+        }
+      ],
+      "inputs": [
+        {
+          "channel": 0,
+          "type": "texture",
+          "id": "XsXGR8",
+          "filepath": "/media/previz/buffer01.png",
+          "sampler": {
+            "filter": "nearest",
+            "wrap": "clamp",
+            "vflip": "true",
+            "srgb": "false",
+            "internal": "byte",
+            "anisotropy": 1
+          }
+        }
+      ],
+      "code": "// Buffer C \u2014 Substep 3 of 4 (reads Buffer B)\nvoid mainImage(out vec4 fragColor, in vec2 fragCoord) {\n    ivec2 p = ivec2(floor(fragCoord));\n    if (p.x >= SZ.x || p.y >= SZ.y) { fragColor = vec4(0.0); return; }\n    fragColor = stepFull(iChannel0, p, iFrame, iMouse, iResolution.xy, false);\n}\n",
+      "name": "Buffer C",
+      "description": "",
+      "type": "buffer"
+    },
+    {
+      "outputs": [
+        {
+          "channel": 0,
+          "id": "XdfGR8"
+        }
+      ],
+      "inputs": [
+        {
+          "channel": 0,
+          "type": "texture",
+          "id": "4sXGR8",
+          "filepath": "/media/previz/buffer02.png",
+          "sampler": {
+            "filter": "nearest",
+            "wrap": "clamp",
+            "vflip": "true",
+            "srgb": "false",
+            "internal": "byte",
+            "anisotropy": 1
+          }
+        }
+      ],
+      "code": "// Buffer D \u2014 Substep 4 of 4 (reads Buffer C)\nvoid mainImage(out vec4 fragColor, in vec2 fragCoord) {\n    ivec2 p = ivec2(floor(fragCoord));\n    if (p.x >= SZ.x || p.y >= SZ.y) { fragColor = vec4(0.0); return; }\n    fragColor = stepFull(iChannel0, p, iFrame, iMouse, iResolution.xy, false);\n}\n",
+      "name": "Buffer D",
+      "description": "",
+      "type": "buffer"
+    }
+  ],
+  "flags": {
+    "mFlagVR": false,
+    "mFlagWebcam": false,
+    "mFlagSoundInput": false,
+    "mFlagSoundOutput": false,
+    "mFlagKeyboard": false,
+    "mFlagMultipass": true,
+    "mFlagMusicStream": false,
+    "mFlagVolume": false,
+    "mFlagGamepad": false
+  },
+  "info": {
+    "id": "Purw6x",
+    "date_published": 0,
+    "date_created": 1797462000,
+    "viewed": 1,
+    "name": "Purwins + Refraction & Waterfall Flow (Fast 6.4x)",
+    "username": "Chimel",
+    "description": "Fast 4-full-steps/frame (@ DT=0.135 => ~6.4x native speed) Purwins (1999) + ignition-free Snell Refraction (Opt 1) & Waterfall Inflow Advection (Opt 2). Edit SIM_MODE/PRESET/VIEW_MODE in Common; click+drag to launch gliders.",
+    "likes": 0,
+    "published": 0,
+    "flags": 32,
+    "ai_disclosure": 0,
+    "license": 0,
+    "usePreview": 0,
+    "tags": [
+      "purwins",
+      "solitons",
+      "refraction",
+      "waterfall",
+      "reactiondiffusion"
+    ],
+    "hasliked": 0,
+    "parentid": "",
+    "parentname": ""
+  }
+}

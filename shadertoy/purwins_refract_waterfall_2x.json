@@ -1,0 +1,217 @@
+{
+  "ver": "0.1",
+  "renderpass": [
+    {
+      "outputs": [],
+      "inputs": [],
+      "code": "// Purwins (1999) + Ignition-Free Attraction: Snell Refraction & Waterfall Flow\n// MODE:   0=OFF (Plain Purwins), 1=Opt1 Snell Refraction, 2=Opt2 Waterfall Flow, 3=Both\n// PRESET: 0=Closed Ring (8), 1=Convoy Test, 2=12-Glider Swarm, 3=Grazing Collision\n// VIEW:   0=Dip + Waterfall Arrows, 1=Classic Purwins HSV\n#define SIM_MODE 2\n#define PRESET   0\n#define VIEW_MODE 0\n#define SHOW_ARROWS 1\n\nconst ivec2 SZ       = ivec2(224, 128);\nconst float P_DA     = 0.00015;\nconst float P_DB     = 0.00015;\nconst float P_LAM    = 2.0;\nconst float P_K1     = -6.92;\nconst float P_TAU    = 48.0;\nconst float P_DX     = 0.0095;\nconst float P_DT     = 0.085;\nconst float INV_6DX2 = 1.0 / (6.0 * P_DX * P_DX);\nconst float A_REST   = -0.8438;\nconst float E_DT     = 0.9185123;\n\nconst float REF_STR  = 8.00;\nconst float FLOW_STR = 2.20;\nconst float TAU_D    = 14.0;\nconst float P_K3     = 8.500;\n\nconst vec3 K1D[9] = vec3[9](\n    vec3(0.0982488, 0.1332763, 0.2156452),\n    vec3(0.0955695, 0.1261062, 0.1863343),\n    vec3(0.0879618, 0.1068284, 0.1202131),\n    vec3(0.0766042, 0.0810221, 0.0579051),\n    vec3(0.0631240, 0.0550158, 0.0208252),\n    vec3(0.0492176, 0.0334455, 0.0055920),\n    vec3(0.0363102, 0.0182035, 0.0011211),\n    vec3(0.0253467, 0.0088703, 0.0001678),\n    vec3(0.0167416, 0.0038698, 0.0000188)\n  );\n\nivec2 wrapC(ivec2 p) {\n    ivec2 m = p % SZ;\n    return ivec2(m.x < 0 ? m.x + SZ.x : m.x, m.y < 0 ? m.y + SZ.y : m.y);\n}\nvec4 fetchC(sampler2D ch, ivec2 p) { return texelFetch(ch, wrapC(p), 0); }\n\nvoid addGlider(vec2 p, vec2 cpos, float ang, inout float a, inout float b) {\n    vec2 d = p - cpos;\n    vec2 szf = vec2(SZ);\n    d -= szf * round(d / szf);\n    vec2 dir = vec2(cos(ang), sin(ang));\n    float ra = length(d), rb = length(d + 2.0 * dir);\n    a += 2.30 * exp(-(ra * ra) / (2.2 * 2.2));\n    b += 0.45 * exp(-(rb * rb) / (2.6 * 2.6));\n}\n\nvec4 initPreset(vec2 p) {\n    float a = A_REST, b = A_REST;\n    vec2 ctr = 0.5 * vec2(SZ);\n#if PRESET == 0\n    for (int g = 0; g < 8; g++) {\n        float th = float(g) * (6.2831853 / 8.0);\n        addGlider(p, ctr + 24.0 * vec2(cos(th), sin(th)), th + 1.5707963, a, b);\n    }\n#elif PRESET == 1\n    addGlider(p, vec2( 96.0, 64.0),  0.00, a, b);\n    addGlider(p, vec2( 76.0, 70.0),  0.00, a, b);\n    addGlider(p, vec2( 56.0, 58.0),  0.00, a, b);\n    addGlider(p, vec2(170.0, 96.0), -2.65, a, b);\n    addGlider(p, vec2(192.0, 88.0), -2.65, a, b);\n#elif PRESET == 2\n    vec2 szf = vec2(SZ);\n    for (int g = 0; g < 12; g++) {\n        float gf = float(g) + 0.5;\n        vec2 cp = fract(vec2(0.5) + gf * vec2(0.75487767, 0.56984029)) * szf;\n        addGlider(p, cp, float(g) * 2.39996323, a, b);\n    }\n#else\n    addGlider(p, vec2( 66.0, 62.0),  0.00, a, b);\n    addGlider(p, vec2(158.0, 67.0),  3.14159, a, b);\n    addGlider(p, vec2(110.0, 26.0),  1.5708, a, b);\n    addGlider(p, vec2(115.0,102.0), -1.5708, a, b);\n#endif\n    return vec4(a, b, A_REST, 0.0);\n}\n\nvec4 passBlurX(sampler2D chState, ivec2 p) {\n    vec4 s0 = fetchC(chState, p);\n    vec3 acc = K1D[0] * vec3(s0.z, s0.x, s0.w);\n    for (int k = 1; k <= 8; k++) {\n        vec4 sp = fetchC(chState, p + ivec2(k, 0));\n        vec4 sm = fetchC(chState, p - ivec2(k, 0));\n        acc += K1D[k] * (vec3(sp.z, sp.x, sp.w) + vec3(sm.z, sm.x, sm.w));\n    }\n    return vec4(acc, 1.0);\n}\n\nvec4 passStep(sampler2D chState, sampler2D chBlurX, ivec2 p, int frame, vec4 mouse, vec2 res, bool useMouse) {\n    if (frame == 0) return initPreset(vec2(p) + 0.5);\n    vec3 acc = K1D[0] * fetchC(chBlurX, p).xyz;\n    for (int k = 1; k <= 8; k++) {\n        acc += K1D[k] * (fetchC(chBlurX, p + ivec2(0, k)).xyz + fetchC(chBlurX, p - ivec2(0, k)).xyz);\n    }\n    vec4 sC = fetchC(chState, p);\n    vec4 sR = fetchC(chState, p + ivec2( 1, 0));\n    vec4 sL = fetchC(chState, p + ivec2(-1, 0));\n    vec4 sU = fetchC(chState, p + ivec2( 0, 1));\n    vec4 sD = fetchC(chState, p + ivec2( 0,-1));\n    vec4 crn = fetchC(chState, p + ivec2(1,1)) + fetchC(chState, p + ivec2(-1,1))\n             + fetchC(chState, p + ivec2(1,-1)) + fetchC(chState, p + ivec2(-1,-1));\n    vec2 lapAB = (4.0 * (sR.xy + sL.xy + sU.xy + sD.xy) + crn.xy - 20.0 * sC.xy) * INV_6DX2;\n    float ai = sC.x, bi = sC.y, ci = sC.z, di = sC.w;\n    float refS  = (SIM_MODE == 1) ? REF_STR  : ((SIM_MODE == 3) ? 0.55 * REF_STR  : 0.0);\n    float flowS = (SIM_MODE == 2) ? FLOW_STR : ((SIM_MODE == 3) ? 0.80 * FLOW_STR : 0.0);\n    float rLoc = clamp(1.0 / (1.0 + refS * max(di, 0.0)), 0.20, 1.0);\n    vec2 v = (flowS > 0.0) ? clamp(flowS * 0.5 * vec2(sR.w - sL.w, sU.w - sD.w), vec2(-0.30), vec2(0.30)) : vec2(0.0);\n    vec3 dfX = (v.x > 0.0) ? (sC.xyz - sL.xyz) : (sR.xyz - sC.xyz);\n    vec3 dfY = (v.y > 0.0) ? (sC.xyz - sD.xyz) : (sU.xyz - sC.xyz);\n    vec3 adv = -(v.x * dfX + v.y * dfY);\n    float da = rLoc * (P_DA * lapAB.x + P_LAM * ai - ai*ai*ai - bi - P_K3 * ci + P_K1);\n    float db = rLoc * ((P_DB * lapAB.y + ai - bi) / P_TAU);\n    float cFull = E_DT * acc.x + (1.0 - E_DT) * acc.y;\n    float aNext = clamp(ai + P_DT * da + adv.x, -3.5, 3.5);\n    float bNext = clamp(bi + P_DT * db + adv.y, -3.5, 3.5);\n    float cNext = clamp(ci + rLoc * (cFull - ci) + adv.z, -3.5, 3.5);\n    float decayD = exp(-P_DT / TAU_D);\n    float srcD = 0.5 * max(ai - A_REST, 0.0) + 2.5 * max(bi - A_REST, 0.0);\n    float dNext = clamp(decayD * acc.z + (1.0 - decayD) * srcD, 0.0, 2.0);\n    if (useMouse && mouse.z > 0.0) {\n        vec2 m0 = abs(mouse.zw) / max(res, vec2(1.0)) * vec2(SZ);\n        vec2 m1 = mouse.xy / max(res, vec2(1.0)) * vec2(SZ);\n        vec2 dm = m1 - m0;\n        if (length(dm) > 2.0 && length((vec2(p) + 0.5) - m1) < 10.0) {\n            addGlider(vec2(p) + 0.5, m1, atan(dm.y, dm.x), aNext, bNext);\n        }\n    }\n    return vec4(aNext, bNext, cNext, dNext);\n}",
+      "name": "Common",
+      "description": "",
+      "type": "common"
+    },
+    {
+      "outputs": [
+        {
+          "channel": 0,
+          "id": "4dfGRr"
+        }
+      ],
+      "inputs": [
+        {
+          "channel": 0,
+          "type": "texture",
+          "id": "XdfGR8",
+          "filepath": "/media/previz/buffer03.png",
+          "sampler": {
+            "filter": "nearest",
+            "wrap": "clamp",
+            "vflip": "true",
+            "srgb": "false",
+            "internal": "byte",
+            "anisotropy": 1
+          }
+        }
+      ],
+      "code": "vec4 sampleBicubic(sampler2D ch, vec2 uv){vec2 p=fract(uv)*vec2(SZ);vec2 pf=floor(p-0.5)+0.5;vec2 f=p-pf,f2=f*f,f3=f2*f;vec2 w0=-0.5*f3+f2-0.5*f,w1=1.5*f3-2.5*f2+1.0,w2=-1.5*f3+2.0*f2+0.5*f,w3=0.5*f3-0.5*f2;ivec2 base=ivec2(floor(p-0.5));float wx[4]=float[4](w0.x,w1.x,w2.x,w3.x),wy[4]=float[4](w0.y,w1.y,w2.y,w3.y);vec4 sy=vec4(0.0);for(int j=-1;j<=2;j++){vec4 sx=vec4(0.0);for(int i=-1;i<=2;i++)sx+=wx[i+1]*fetchC(ch,base+ivec2(i,j));sy+=wy[j+1]*sx;}return sy;}\nvec3 hsv2rgb(vec3 c){vec3 p=abs(fract(c.xxx+vec3(0.0,2.0/3.0,1.0/3.0))*6.0-3.0);return c.z*mix(vec3(1.0),clamp(p-1.0,0.0,1.0),c.y);}\nfloat sdSeg(vec2 p,vec2 a,vec2 b){vec2 pa=p-a,ba=b-a;return length(pa-ba*clamp(dot(pa,ba)/max(dot(ba,ba),1e-6),0.0,1.0));}\nfloat arrowM(vec2 lp,vec2 dir,float mag){float hl=mix(0.12,0.36,mag),hd=mix(0.07,0.14,mag);vec2 s=vec2(-dir.y,dir.x),tip=dir*hl;float d=min(sdSeg(lp,-tip,tip),min(sdSeg(lp,tip,tip-dir*hd+s*hd*0.65),sdSeg(lp,tip,tip-dir*hd-s*hd*0.65)));return 1.0-smoothstep(0.035,0.075,d);}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){vec2 uv=fragCoord/max(iResolution.xy,vec2(1.0));vec4 st=sampleBicubic(iChannel0,uv);float a=st.x,c=st.z,d=st.w;\n#if VIEW_MODE == 1\nfloat t=clamp((a+1.5)/3.0,0.0,1.0);fragColor=vec4(hsv2rgb(vec3((1.0-t)*(2.0/3.0),0.92,0.95)),1.0);\n#else\nvec3 col=vec3(0.04,0.05,0.075);float dip=clamp(d*7.5,0.0,1.0);col=mix(col,vec3(0.03,0.28,0.62),smoothstep(0.04,0.55,dip)*0.85);col=mix(col,vec3(0.05,0.72,0.92),smoothstep(0.45,1.0,dip)*0.75);col=mix(col,vec3(0.55,0.18,0.82),smoothstep(0.10,0.95,clamp((c-A_REST)*10.0,0.0,1.0))*0.45);float core=smoothstep(-0.55,1.10,a);vec3 cc=mix(mix(vec3(0.95,0.18,0.06),vec3(1.0,0.82,0.24),smoothstep(0.25,0.78,core)),vec3(1.0,0.98,0.92),smoothstep(0.78,1.0,core));col=mix(col,cc,smoothstep(0.05,0.55,core));\n#if SHOW_ARROWS == 1 && SIM_MODE != 0\nvec2 ag=uv*(vec2(SZ)*0.20);ivec2 ac=ivec2(floor(ag))*5+2;vec2 gd=0.5*vec2(fetchC(iChannel0,ac+ivec2(1,0)).w-fetchC(iChannel0,ac-ivec2(1,0)).w,fetchC(iChannel0,ac+ivec2(0,1)).w-fetchC(iChannel0,ac-ivec2(0,1)).w);float mg=clamp(length(gd)*95.0,0.0,1.0);if(mg>0.10)col=mix(col,vec3(1.0,0.92,0.48),0.78*smoothstep(0.10,0.45,mg)*arrowM(fract(ag)-0.5,normalize(gd),mg));\n#endif\nfragColor=vec4(clamp(col,0.0,1.0),1.0);\n#endif\n}",
+      "name": "Image",
+      "description": "",
+      "type": "image"
+    },
+    {
+      "outputs": [
+        {
+          "channel": 0,
+          "id": "4dXGR8"
+        }
+      ],
+      "inputs": [
+        {
+          "channel": 0,
+          "type": "texture",
+          "id": "XdfGR8",
+          "filepath": "/media/previz/buffer03.png",
+          "sampler": {
+            "filter": "nearest",
+            "wrap": "clamp",
+            "vflip": "true",
+            "srgb": "false",
+            "internal": "byte",
+            "anisotropy": 1
+          }
+        }
+      ],
+      "code": "void mainImage(out vec4 fragColor,in vec2 fragCoord){ivec2 p=ivec2(floor(fragCoord));if(p.x>=SZ.x||p.y>=SZ.y){fragColor=vec4(0.0);return;}fragColor=passBlurX(iChannel0,p);}",
+      "name": "Buffer A",
+      "description": "",
+      "type": "buffer"
+    },
+    {
+      "outputs": [
+        {
+          "channel": 0,
+          "id": "XsXGR8"
+        }
+      ],
+      "inputs": [
+        {
+          "channel": 0,
+          "type": "texture",
+          "id": "XdfGR8",
+          "filepath": "/media/previz/buffer03.png",
+          "sampler": {
+            "filter": "nearest",
+            "wrap": "clamp",
+            "vflip": "true",
+            "srgb": "false",
+            "internal": "byte",
+            "anisotropy": 1
+          }
+        },
+        {
+          "channel": 1,
+          "type": "texture",
+          "id": "4dXGR8",
+          "filepath": "/media/previz/buffer00.png",
+          "sampler": {
+            "filter": "nearest",
+            "wrap": "clamp",
+            "vflip": "true",
+            "srgb": "false",
+            "internal": "byte",
+            "anisotropy": 1
+          }
+        }
+      ],
+      "code": "void mainImage(out vec4 fragColor,in vec2 fragCoord){ivec2 p=ivec2(floor(fragCoord));if(p.x>=SZ.x||p.y>=SZ.y){fragColor=vec4(0.0);return;}fragColor=passStep(iChannel0,iChannel1,p,iFrame,iMouse,iResolution.xy,true);}",
+      "name": "Buffer B",
+      "description": "",
+      "type": "buffer"
+    },
+    {
+      "outputs": [
+        {
+          "channel": 0,
+          "id": "4sXGR8"
+        }
+      ],
+      "inputs": [
+        {
+          "channel": 0,
+          "type": "texture",
+          "id": "XsXGR8",
+          "filepath": "/media/previz/buffer01.png",
+          "sampler": {
+            "filter": "nearest",
+            "wrap": "clamp",
+            "vflip": "true",
+            "srgb": "false",
+            "internal": "byte",
+            "anisotropy": 1
+          }
+        }
+      ],
+      "code": "void mainImage(out vec4 fragColor,in vec2 fragCoord){ivec2 p=ivec2(floor(fragCoord));if(p.x>=SZ.x||p.y>=SZ.y){fragColor=vec4(0.0);return;}fragColor=passBlurX(iChannel0,p);}",
+      "name": "Buffer C",
+      "description": "",
+      "type": "buffer"
+    },
+    {
+      "outputs": [
+        {
+          "channel": 0,
+          "id": "XdfGR8"
+        }
+      ],
+      "inputs": [
+        {
+          "channel": 0,
+          "type": "texture",
+          "id": "XsXGR8",
+          "filepath": "/media/previz/buffer01.png",
+          "sampler": {
+            "filter": "nearest",
+            "wrap": "clamp",
+            "vflip": "true",
+            "srgb": "false",
+            "internal": "byte",
+            "anisotropy": 1
+          }
+        },
+        {
+          "channel": 1,
+          "type": "texture",
+          "id": "4sXGR8",
+          "filepath": "/media/previz/buffer02.png",
+          "sampler": {
+            "filter": "nearest",
+            "wrap": "clamp",
+            "vflip": "true",
+            "srgb": "false",
+            "internal": "byte",
+            "anisotropy": 1
+          }
+        }
+      ],
+      "code": "void mainImage(out vec4 fragColor,in vec2 fragCoord){ivec2 p=ivec2(floor(fragCoord));if(p.x>=SZ.x||p.y>=SZ.y){fragColor=vec4(0.0);return;}fragColor=passStep(iChannel0,iChannel1,p,iFrame,iMouse,iResolution.xy,false);}",
+      "name": "Buffer D",
+      "description": "",
+      "type": "buffer"
+    }
+  ],
+  "flags": {
+    "mFlagVR": false,
+    "mFlagWebcam": false,
+    "mFlagSoundInput": false,
+    "mFlagSoundOutput": false,
+    "mFlagKeyboard": false,
+    "mFlagMultipass": true,
+    "mFlagMusicStream": false,
+    "mFlagVolume": false,
+    "mFlagGamepad": false
+  },
+  "info": {
+    "id": "PurwRW",
+    "date_published": 0,
+    "date_created": 1797458000,
+    "viewed": 1,
+    "name": "Purwins + Snell Refraction & Waterfall Flow",
+    "username": "Chimel",
+    "description": "4-Gate verified Purwins (1999) non-merging solitons + ignition-free attraction via Snell Refraction (Opt 1) and Waterfall Inflow Advection (Opt 2).",
+    "likes": 0,
+    "published": 0,
+    "flags": 32,
+    "ai_disclosure": 0,
+    "license": 0,
+    "usePreview": 0,
+    "tags": [
+      "purwins",
+      "solitons",
+      "refraction",
+      "waterfall",
+      "reactiondiffusion"
+    ],
+    "hasliked": 0,
+    "parentid": "",
+    "parentname": ""
+  }
+}

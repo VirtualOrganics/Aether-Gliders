@@ -1,0 +1,867 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Aether-Gliders — Purwins Solitons + Refraction &amp; Waterfall Flow</title>
+<style>
+  :root {
+    --bg: #0b0e14;
+    --card: #131822;
+    --card-hi: #1b2333;
+    --border: #263044;
+    --fg: #e6ecf5;
+    --muted: #8b9bb4;
+    --primary: #38bdf8;
+    --primary-fg: #07121c;
+    --accent-bg: rgba(56, 189, 248, 0.16);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 18px;
+    background: var(--bg); color: var(--fg);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-size: 13px; line-height: 1.45;
+  }
+  .wrap { max-width: 1120px; margin: 0 auto; }
+  header {
+    display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between;
+    gap: 10px; padding-bottom: 12px; margin-bottom: 14px; border-bottom: 1px solid var(--border);
+  }
+  h1 { margin: 0; font-size: 18px; font-weight: 600; letter-spacing: -0.01em; }
+  .sub { color: var(--muted); font-size: 12px; margin-top: 2px; }
+  .bar {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 8px; margin-bottom: 12px;
+  }
+  .grp { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+  button {
+    background: var(--card); color: var(--fg); border: 1px solid var(--border);
+    border-radius: 6px; padding: 5px 10px; font-size: 12px; cursor: pointer;
+    transition: background 0.12s, border-color 0.12s;
+  }
+  button:hover { background: var(--card-hi); }
+  .seg button { border: none; border-radius: 0; padding: 5px 9px; color: var(--muted); }
+  .seg button + button { border-left: 1px solid var(--border); }
+  .seg button.active { background: var(--primary); color: var(--primary-fg); font-weight: 600; }
+  button.primary { background: var(--primary); color: var(--primary-fg); border-color: var(--primary); font-weight: 600; }
+  button.primary:hover { opacity: 0.9; }
+  .grid { display: grid; grid-template-columns: 1fr; gap: 14px; align-items: start; }
+  @media (min-width: 820px) { .grid { grid-template-columns: 7fr 4fr; } }
+  .canvas-box {
+    position: relative; background: #000; border: 1px solid var(--border);
+    border-radius: 8px; overflow: hidden;
+  }
+  canvas { display: block; width: 100%; height: auto; cursor: crosshair; touch-action: none; }
+  .hidden { display: none !important; }
+  #stoppedOverlay {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    background: rgba(0,0,0,0.72); color: #fff; font-size: 13px; font-weight: 500; pointer-events: none;
+  }
+  .legend { color: var(--muted); font-size: 12px; margin-top: 8px; }
+  .panel {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 8px; padding: 12px; display: flex; flex-direction: column; gap: 12px;
+  }
+  .sec-title { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin-bottom: 6px; }
+  .btn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .mode-btn, .preset-btn { text-align: left; padding: 6px 8px; }
+  .mode-btn.active, .preset-btn.active { border-color: var(--primary); background: var(--accent-bg); font-weight: 600; }
+  label.sl { display: block; margin-bottom: 8px; }
+  .sl-row { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 2px; }
+  input[type="range"] { width: 100%; accent-color: var(--primary); cursor: pointer; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-variant-numeric: tabular-nums; }
+  .link-btn { background: none; border: none; color: var(--primary); padding: 0; font-size: 12px; }
+  .link-btn:hover { background: none; text-decoration: underline; }
+  a { color: var(--primary); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .c-core { color: #fb923c; } .c-dip { color: #38bdf8; } .c-buf { color: #c084fc; } .c-arr { color: #fcd34d; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Aether-Gliders — Purwins Solitons + Refraction &amp; Waterfall Flow</h1>
+      <div class="sub">Pure 4-field continuum PDE (WebGL2 RGBA32F) · Attraction without ignition · Zero fake scaffolding</div>
+    </div>
+    <div class="grp">
+      <span id="statusTxt" class="mono" style="color:var(--muted)">0 steps</span>
+      <button id="btnDownload" class="primary">Export Shadertoy .json</button>
+    </div>
+  </header>
+
+  <div class="bar">
+    <div class="grp">
+      <button id="btnPause">Pause</button>
+      <button id="btnStop">Stop</button>
+      <button id="btnReset">Reset</button>
+      <div class="seg">
+        <button data-spd="4" class="spd-btn">4×</button>
+        <button data-spd="10" class="spd-btn active">10×</button>
+        <button data-spd="20" class="spd-btn">20×</button>
+      </div>
+    </div>
+    <div class="seg">
+      <button data-view="0" class="view-btn active">Dip + Flow</button>
+      <button data-view="1" class="view-btn">Purwins HSV</button>
+      <button data-view="2" class="view-btn">4-Field Split</button>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div>
+      <div class="canvas-box">
+        <canvas id="glCanvas" width="896" height="512"></canvas>
+        <div id="stoppedOverlay" class="hidden">Stopped (0% GPU) — click Resume or Reset</div>
+      </div>
+      <div class="legend">
+        <strong>Click + Drag</strong> to launch a glider ·
+        <span class="c-core">Red/Gold</span> Core (<code class="mono">a</code>) ·
+        <span class="c-dip">Cyan/Blue</span> Dip (<code class="mono">d</code>) ·
+        <span class="c-buf">Violet</span> 64× Buffer (<code class="mono">c</code>) ·
+        <span class="c-arr">Arrows</span> Waterfall <code class="mono">v = +β∇d</code>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div>
+        <div class="sec-title">Attraction Mode (ON / OFF Ablation)</div>
+        <div class="btn-grid">
+          <button data-mode="0" class="mode-btn">0 · OFF (Purwins)</button>
+          <button data-mode="1" class="mode-btn">1 · Snell Refract</button>
+          <button data-mode="2" class="mode-btn active">2 · Waterfall Flow</button>
+          <button data-mode="3" class="mode-btn">3 · Both Combined</button>
+        </div>
+      </div>
+
+      <div>
+        <div class="sec-title">4-Gate Test Scenarios</div>
+        <div class="btn-grid">
+          <button data-preset="0" class="preset-btn active">Closed Ring (8)</button>
+          <button data-preset="1" class="preset-btn">Convoy Test</button>
+          <button data-preset="2" class="preset-btn">12-Glider Swarm</button>
+          <button data-preset="3" class="preset-btn">Grazing Collide</button>
+        </div>
+      </div>
+
+      <div>
+        <div class="sec-title">Live PDE Parameters</div>
+        <label class="sl">
+          <div class="sl-row"><span>Opt 1 · Snell Refraction</span><span id="valRef" class="mono">8.0</span></div>
+          <input id="slRef" type="range" min="0" max="16" step="0.5" value="8.0" />
+        </label>
+        <label class="sl">
+          <div class="sl-row"><span>Opt 2 · Waterfall Flow (β)</span><span id="valFlow" class="mono">2.20</span></div>
+          <input id="slFlow" type="range" min="0" max="2.8" step="0.05" value="2.20" />
+        </label>
+        <label class="sl">
+          <div class="sl-row"><span>Dip Memory (τ_d)</span><span id="valTauD" class="mono">14</span></div>
+          <input id="slTauD" type="range" min="6" max="30" step="1" value="14" />
+        </label>
+        <label class="sl">
+          <div class="sl-row"><span>Thinning Buffer (k₃)</span><span id="valK3" class="mono">8.50</span></div>
+          <input id="slK3" type="range" min="8.0" max="9.2" step="0.05" value="8.50" />
+        </label>
+        <div style="display:flex;justify-content:space-between;padding-top:2px;">
+          <button id="btnArrows" class="link-btn">Arrows: On</button>
+          <button id="btnDefaults" class="link-btn">Reset sliders</button>
+        </div>
+      </div>
+
+      <div style="border-top:1px solid var(--border);padding-top:8px;font-size:11px;color:var(--muted);">
+        Fast 6.4× Shadertoy JSON: <a href="shadertoy/purwins_refract_waterfall_fast_6x.json" download>purwins_refract_waterfall_fast_6x.json</a>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+(() => {
+  const SIM_W = 224, SIM_H = 128;
+  const canvas = document.getElementById('glCanvas');
+  const gl = canvas.getContext('webgl2', { antialias: false, preserveDrawingBuffer: false });
+  const statusTxt = document.getElementById('statusTxt');
+  const stoppedOverlay = document.getElementById('stoppedOverlay');
+
+  if (!gl) { statusTxt.textContent = 'WebGL2 unavailable'; return; }
+  const extFloat = gl.getExtension('EXT_color_buffer_float');
+  const internalFmt = extFloat ? gl.RGBA32F : gl.RGBA16F;
+  if (!extFloat) gl.getExtension('EXT_color_buffer_half_float');
+
+  // Default: Mode 2 (Waterfall Flow) + Preset 0 (Closed Ring of 8 — immediately shows orbiting ring vs OFF!)
+  let mode = 2;       // 0=OFF Plain, 1=Opt1 Refraction, 2=Opt2 Waterfall Flow, 3=Both
+  let preset = 0;     // 0=Closed Ring (8), 1=Convoy Test, 2=12-Glider Swarm, 3=Grazing Collide
+  let viewMode = 0;   // 0=Dip+Flow, 1=HSV, 2=4-Split
+  let showArrows = true;
+  let substeps = 10;
+  let refVal = 8.0;
+  let flowVal = 2.20;
+  let tauD = 14.0;
+  let k3Val = 8.50;
+  let paused = false, stopped = false, rafId = null, stepCount = 0;
+
+  // Exact separable 9-tap Gaussian weights: .x = c(2*Dc*dt), .y = a(Dc*dt), .z = d(sig=1.85)
+  const E_DT = Math.exp(-0.085);
+  const KER_GLSL = `const vec3 K1D[9] = vec3[9](
+    vec3(0.0982488, 0.1332763, 0.2156452),
+    vec3(0.0955695, 0.1261062, 0.1863343),
+    vec3(0.0879618, 0.1068284, 0.1202131),
+    vec3(0.0766042, 0.0810221, 0.0579051),
+    vec3(0.0631240, 0.0550158, 0.0208252),
+    vec3(0.0492176, 0.0334455, 0.0055920),
+    vec3(0.0363102, 0.0182035, 0.0011211),
+    vec3(0.0253467, 0.0088703, 0.0001678),
+    vec3(0.0167416, 0.0038698, 0.0000188)
+  );`;
+
+  const VS = `#version 300 es
+  const vec2 P[3] = vec2[3](vec2(-1.0,-1.0), vec2(3.0,-1.0), vec2(-1.0,3.0));
+  void main() { gl_Position = vec4(P[gl_VertexID], 0.0, 1.0); }`;
+
+  const COMMON_HEAD = `#version 300 es
+precision highp float;
+const ivec2 SZ = ivec2(${SIM_W}, ${SIM_H});
+const float P_DA = 0.00015;
+const float P_DB = 0.00015;
+const float P_LAM = 2.0;
+const float P_K1 = -6.92;
+const float P_TAU = 48.0;
+const float P_DX = 0.0095;
+const float P_DT = 0.085;
+const float INV_6DX2 = 1.0 / (6.0 * P_DX * P_DX);
+const float A_REST = -0.8438;
+const float E_DT = ${E_DT.toFixed(7)};
+${KER_GLSL}
+
+ivec2 wrapC(ivec2 p) {
+  ivec2 m = p % SZ;
+  return ivec2(m.x < 0 ? m.x + SZ.x : m.x, m.y < 0 ? m.y + SZ.y : m.y);
+}
+vec4 fetchC(sampler2D ch, ivec2 p) { return texelFetch(ch, wrapC(p), 0); }
+`;
+
+  // Pass 1: X-blur of (c, a, d) simultaneously in one vec3 pass!
+  const FS_BLUR_X = `${COMMON_HEAD}
+uniform sampler2D uState;
+out vec4 fragColor;
+void main() {
+  ivec2 p = ivec2(floor(gl_FragCoord.xy));
+  vec4 s0 = fetchC(uState, p);
+  vec3 acc = K1D[0] * vec3(s0.z, s0.x, s0.w);
+  for (int k = 1; k <= 8; k++) {
+    vec4 sp = fetchC(uState, p + ivec2(k, 0));
+    vec4 sm = fetchC(uState, p - ivec2(k, 0));
+    acc += K1D[k] * (vec3(sp.z, sp.x, sp.w) + vec3(sm.z, sm.x, sm.w));
+  }
+  fragColor = vec4(acc, 1.0);
+}`;
+
+  // Pass 2: Y-blur -> exact c & d diffusion + Option 1 (Snell Refraction) + Option 2 (Waterfall Upwind Advection)
+  const FS_STEP = `${COMMON_HEAD}
+uniform sampler2D uState;
+uniform sampler2D uBlurX;
+uniform int uReset;
+uniform int uPreset;
+uniform int uMode;
+uniform float uRef;
+uniform float uFlow;
+uniform float uTauD;
+uniform float uK3;
+uniform vec4 uLaunch;
+out vec4 fragColor;
+
+void addGlider(vec2 p, vec2 cpos, float ang, inout float a, inout float b) {
+  vec2 d = p - cpos;
+  vec2 szf = vec2(SZ);
+  d -= szf * round(d / szf);
+  vec2 dir = vec2(cos(ang), sin(ang));
+  float ra = length(d);
+  float rb = length(d + 2.0 * dir);
+  a += 2.30 * exp(-(ra * ra) / (2.2 * 2.2));
+  b += 0.45 * exp(-(rb * rb) / (2.6 * 2.6));
+}
+
+vec4 initPreset(vec2 p, int pr) {
+  float a = A_REST, b = A_REST;
+  vec2 ctr = 0.5 * vec2(SZ);
+  if (pr == 0) {
+    // Closed Ring of 8 gliders on R=24 (Gate 2b test: orbits continuously under Waterfall Flow, flies apart under OFF!)
+    for (int g = 0; g < 8; g++) {
+      float th = float(g) * (6.2831853 / 8.0);
+      addGlider(p, ctr + 24.0 * vec2(cos(th), sin(th)), th + 1.5707963, a, b);
+    }
+  } else if (pr == 1) {
+    // Convoy Test: 2 staggered off-axis convoys + 1 crosser
+    addGlider(p, vec2( 96.0, 64.0),  0.00, a, b);
+    addGlider(p, vec2( 76.0, 70.0),  0.00, a, b); // 6px off-axis -> locks straight to dy=0!
+    addGlider(p, vec2( 56.0, 58.0),  0.00, a, b); // 6px off-axis other side -> locks straight to dy=0!
+    addGlider(p, vec2(170.0, 96.0), -2.65, a, b);
+    addGlider(p, vec2(192.0, 88.0), -2.65, a, b);
+  } else if (pr == 2) {
+    // 12-Glider omnidirectional swarm
+    vec2 szf = vec2(SZ);
+    for (int g = 0; g < 12; g++) {
+      float gf = float(g) + 0.5;
+      vec2 cp = fract(vec2(0.5) + gf * vec2(0.75487767, 0.56984029)) * szf;
+      addGlider(p, cp, float(g) * 2.39996323, a, b);
+    }
+  } else {
+    // Grazing head-on collisions (Gate 3: zero Barkley mergers!)
+    addGlider(p, vec2( 66.0, 62.0),  0.00, a, b);
+    addGlider(p, vec2(158.0, 67.0),  3.14159, a, b);
+    addGlider(p, vec2(110.0, 26.0),  1.5708, a, b);
+    addGlider(p, vec2(115.0,102.0), -1.5708, a, b);
+  }
+  return vec4(a, b, A_REST, 0.0);
+}
+
+void main() {
+  ivec2 p = ivec2(floor(gl_FragCoord.xy));
+  if (uReset == 1) {
+    fragColor = initPreset(vec2(p) + 0.5, uPreset);
+    return;
+  }
+
+  // Exact separable Y-blur for c_blur (.x), a_blur (.y), d_blur (.z)
+  vec3 acc = K1D[0] * fetchC(uBlurX, p).xyz;
+  for (int k = 1; k <= 8; k++) {
+    acc += K1D[k] * (fetchC(uBlurX, p + ivec2(0, k)).xyz + fetchC(uBlurX, p - ivec2(0, k)).xyz);
+  }
+
+  vec4 sC = fetchC(uState, p);
+  vec4 sR = fetchC(uState, p + ivec2( 1, 0));
+  vec4 sL = fetchC(uState, p + ivec2(-1, 0));
+  vec4 sU = fetchC(uState, p + ivec2( 0, 1));
+  vec4 sD = fetchC(uState, p + ivec2( 0,-1));
+  vec4 crn = fetchC(uState, p + ivec2( 1, 1)) + fetchC(uState, p + ivec2(-1, 1))
+           + fetchC(uState, p + ivec2( 1,-1)) + fetchC(uState, p + ivec2(-1,-1));
+  vec2 lapAB = (4.0 * (sR.xy + sL.xy + sU.xy + sD.xy) + crn.xy - 20.0 * sC.xy) * INV_6DX2;
+
+  float ai = sC.x, bi = sC.y, ci = sC.z, di = sC.w;
+
+  // Active strengths based on selected ON/OFF ablation mode
+  float refS  = (uMode == 1) ? uRef : ((uMode == 3) ? 0.55 * uRef : 0.0);
+  float flowS = (uMode == 2) ? uFlow : ((uMode == 3) ? 0.80 * uFlow : 0.0);
+
+  // Option 1: Snell / Thermal Refraction (slower where dip d is deeper -> bends paths inward, ZERO ignition!)
+  float rLoc = clamp(1.0 / (1.0 + refS * max(di, 0.0)), 0.20, 1.0);
+
+  // Option 2: Waterfall Inflow Advection v = +flowS * grad(d) (sweeps gliders into excavated dip, ZERO ignition!)
+  vec2 v = vec2(0.0);
+  if (flowS > 0.0) {
+    vec2 gradD = 0.5 * vec2(sR.w - sL.w, sU.w - sD.w);
+    v = clamp(flowS * gradD, vec2(-0.30), vec2(0.30));
+  }
+  vec3 dfX = (v.x > 0.0) ? (sC.xyz - sL.xyz) : (sR.xyz - sC.xyz);
+  vec3 dfY = (v.y > 0.0) ? (sC.xyz - sD.xyz) : (sU.xyz - sC.xyz);
+  vec3 advABC = -(v.x * dfX + v.y * dfY);
+
+  float da = rLoc * (P_DA * lapAB.x + P_LAM * ai - ai * ai * ai - bi - uK3 * ci + P_K1);
+  float db = rLoc * ((P_DB * lapAB.y + ai - bi) / P_TAU);
+  float cFull = E_DT * acc.x + (1.0 - E_DT) * acc.y;
+
+  float aNext = clamp(ai + P_DT * da + advABC.x, -3.5, 3.5);
+  float bNext = clamp(bi + P_DT * db + advABC.y, -3.5, 3.5);
+  float cNext = clamp(ci + rLoc * (cFull - ci) + advABC.z, -3.5, 3.5);
+
+  // Dip / Cold-Lens field d (excavated by wake + core, diffuses smoothly with 16-cell reach)
+  float decayD = exp(-P_DT / uTauD);
+  float srcD   = 0.5 * max(ai - A_REST, 0.0) + 2.5 * max(bi - A_REST, 0.0);
+  float dNext  = clamp(decayD * acc.z + (1.0 - decayD) * srcD, 0.0, 2.0);
+
+  float llen = length(uLaunch.zw);
+  if (llen > 0.01) {
+    addGlider(vec2(p) + 0.5, uLaunch.xy, atan(uLaunch.w, uLaunch.z), aNext, bNext);
+  }
+
+  fragColor = vec4(aNext, bNext, cNext, dNext);
+}`;
+
+  const FS_DISP = `${COMMON_HEAD}
+uniform sampler2D uState;
+uniform vec2 uRes;
+uniform int uView;
+uniform int uArrows;
+uniform int uMode;
+out vec4 fragColor;
+
+vec4 sampleBicubic(sampler2D ch, vec2 uv) {
+  vec2 p = fract(uv) * vec2(SZ);
+  vec2 pf = floor(p - 0.5) + 0.5;
+  vec2 f = p - pf, f2 = f * f, f3 = f2 * f;
+  vec2 w0 = -0.5*f3 + f2 - 0.5*f, w1 = 1.5*f3 - 2.5*f2 + 1.0, w2 = -1.5*f3 + 2.0*f2 + 0.5*f, w3 = 0.5*f3 - 0.5*f2;
+  ivec2 base = ivec2(floor(p - 0.5));
+  float wx[4] = float[4](w0.x, w1.x, w2.x, w3.x), wy[4] = float[4](w0.y, w1.y, w2.y, w3.y);
+  vec4 sy = vec4(0.0);
+  for (int j = -1; j <= 2; j++) {
+    vec4 sx = vec4(0.0);
+    for (int i = -1; i <= 2; i++) sx += wx[i+1] * fetchC(ch, base + ivec2(i, j));
+    sy += wy[j+1] * sx;
+  }
+  return sy;
+}
+
+vec3 hsv2rgb(vec3 c) {
+  vec3 p = abs(fract(c.xxx + vec3(0.0, 2.0/3.0, 1.0/3.0)) * 6.0 - 3.0);
+  return c.z * mix(vec3(1.0), clamp(p - 1.0, 0.0, 1.0), c.y);
+}
+
+float sdSegment(vec2 p, vec2 a, vec2 b) {
+  vec2 pa = p - a, ba = b - a;
+  return length(pa - ba * clamp(dot(pa, ba) / max(dot(ba, ba), 1e-6), 0.0, 1.0));
+}
+
+float arrowMask(vec2 lp, vec2 dir, float mag) {
+  float hl = mix(0.12, 0.36, mag), hd = mix(0.07, 0.14, mag);
+  vec2 s = vec2(-dir.y, dir.x), tip = dir * hl;
+  float d = min(sdSegment(lp, -tip, tip),
+            min(sdSegment(lp, tip, tip - dir*hd + s*hd*0.65),
+                sdSegment(lp, tip, tip - dir*hd - s*hd*0.65)));
+  return 1.0 - smoothstep(0.035, 0.075, d);
+}
+
+void main() {
+  vec2 uv = gl_FragCoord.xy / uRes;
+
+  if (uView == 2) {
+    // 4-Field Split: TL=a (Core), TR=b (Void), BL=c (64x Buffer), BR=d (Dip/Lens)
+    vec2 q = fract(uv * 2.0);
+    vec4 st = sampleBicubic(uState, q);
+    vec3 col = vec3(0.04);
+    if (uv.x < 0.5 && uv.y >= 0.5) {
+      float t = clamp((st.x + 1.1) / 2.4, 0.0, 1.0);
+      col = mix(vec3(0.05, 0.06, 0.09), vec3(1.0, 0.45, 0.10), smoothstep(0.15, 0.72, t));
+      col = mix(col, vec3(1.0, 0.96, 0.80), smoothstep(0.72, 1.0, t));
+    } else if (uv.x >= 0.5 && uv.y >= 0.5) {
+      col = mix(vec3(0.04, 0.06, 0.10), vec3(0.10, 0.55, 1.0), clamp((st.y - A_REST) * 2.6, 0.0, 1.0));
+    } else if (uv.x < 0.5 && uv.y < 0.5) {
+      col = mix(vec3(0.05, 0.04, 0.09), vec3(0.72, 0.25, 0.98), clamp((st.z - A_REST) * 10.0, 0.0, 1.0));
+    } else {
+      col = mix(vec3(0.03, 0.06, 0.09), vec3(0.04, 0.82, 0.96), clamp(st.w * 7.5, 0.0, 1.0));
+    }
+    vec2 dl = abs(uv - 0.5) * uRes;
+    if (min(dl.x, dl.y) < 1.0) col = vec3(0.32);
+    fragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+    return;
+  }
+
+  vec4 st = sampleBicubic(uState, uv);
+  float a = st.x, b = st.y, c = st.z, d = st.w;
+
+  if (uView == 1) {
+    float t = clamp((a + 1.5) / 3.0, 0.0, 1.0);
+    fragColor = vec4(hsv2rgb(vec3((1.0 - t) * (2.0 / 3.0), 0.92, 0.95)), 1.0);
+    return;
+  }
+
+  // View 0: Dip/Lens + Fast 64x Buffer + Glowing Cores + Waterfall Inflow Arrows
+  vec3 col = vec3(0.04, 0.05, 0.075);
+
+  // Excavated Dip / Cold-Lens field d (deep blue -> bright cyan)
+  float dip = clamp(d * 7.5, 0.0, 1.0);
+  col = mix(col, vec3(0.03, 0.28, 0.62), smoothstep(0.04, 0.55, dip) * 0.85);
+  col = mix(col, vec3(0.05, 0.72, 0.92), smoothstep(0.45, 1.00, dip) * 0.75);
+
+  // Fast 64x Thinning Buffer c (violet ring enforcing arm's-length spacing)
+  float halo = clamp((c - A_REST) * 10.0, 0.0, 1.0);
+  col = mix(col, vec3(0.55, 0.18, 0.82), smoothstep(0.10, 0.95, halo) * 0.45);
+
+  // Active Purwins Glider Core a (red -> orange -> bright white-gold)
+  float core = smoothstep(-0.55, 1.10, a);
+  vec3 cc = mix(vec3(0.95, 0.18, 0.06), vec3(1.0, 0.82, 0.24), smoothstep(0.25, 0.78, core));
+  cc = mix(cc, vec3(1.0, 0.98, 0.92), smoothstep(0.78, 1.0, core));
+  col = mix(col, cc, smoothstep(0.05, 0.55, core));
+
+  // Waterfall inflow vector arrows v = +grad(d) pouring in from the sides into every dip!
+  if (uArrows == 1 && uMode != 0) {
+    vec2 ag = uv * (vec2(SZ) * 0.20); // 1 arrow per 5 sim cells
+    ivec2 ac = ivec2(floor(ag)) * 5 + 2;
+    vec2 gd = 0.5 * vec2(fetchC(uState, ac + ivec2(1,0)).w - fetchC(uState, ac - ivec2(1,0)).w,
+                         fetchC(uState, ac + ivec2(0,1)).w - fetchC(uState, ac - ivec2(0,1)).w);
+    float mag = clamp(length(gd) * 95.0, 0.0, 1.0);
+    if (mag > 0.10) {
+      float am = arrowMask(fract(ag) - 0.5, normalize(gd), mag);
+      col = mix(col, vec3(1.0, 0.92, 0.48), 0.78 * smoothstep(0.10, 0.45, mag) * am);
+    }
+  }
+
+  fragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+}`;
+
+  function compile(type, src) {
+    const sh = gl.createShader(type);
+    gl.shaderSource(sh, src);
+    gl.compileShader(sh);
+    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(sh));
+    return sh;
+  }
+  function makeProg(fs) {
+    const p = gl.createProgram();
+    gl.attachShader(p, compile(gl.VERTEX_SHADER, VS));
+    gl.attachShader(p, compile(gl.FRAGMENT_SHADER, fs));
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+    return p;
+  }
+
+  const progBlurX = makeProg(FS_BLUR_X);
+  const progStep  = makeProg(FS_STEP);
+  const progDisp  = makeProg(FS_DISP);
+  const vao = gl.createVertexArray();
+
+  function makeFBO() {
+    const tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texImage2D(gl.TEXTURE_2D, 0, internalFmt, SIM_W, SIM_H, 0, gl.RGBA, gl.FLOAT, null);
+    const fb = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+    return { tex, fb };
+  }
+
+  const stateBuf = [makeFBO(), makeFBO()];
+  const blurBuf  = makeFBO();
+  let cur = 0, launchQueue = null, dragging = false, dragStart = null;
+
+  function drawFull() { gl.bindVertexArray(vao); gl.drawArrays(gl.TRIANGLES, 0, 3); }
+
+  function stepOnce(isReset, launch) {
+    const nxt = 1 - cur;
+    gl.viewport(0, 0, SIM_W, SIM_H);
+
+    if (!isReset) {
+      gl.useProgram(progBlurX);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, stateBuf[cur].tex);
+      gl.uniform1i(gl.getUniformLocation(progBlurX, 'uState'), 0);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, blurBuf.fb);
+      drawFull();
+    }
+
+    gl.useProgram(progStep);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, stateBuf[cur].tex);
+    gl.uniform1i(gl.getUniformLocation(progStep, 'uState'), 0);
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, blurBuf.tex);
+    gl.uniform1i(gl.getUniformLocation(progStep, 'uBlurX'), 1);
+    gl.uniform1i(gl.getUniformLocation(progStep, 'uReset'), isReset ? 1 : 0);
+    gl.uniform1i(gl.getUniformLocation(progStep, 'uPreset'), preset);
+    gl.uniform1i(gl.getUniformLocation(progStep, 'uMode'), mode);
+    gl.uniform1f(gl.getUniformLocation(progStep, 'uRef'), refVal);
+    gl.uniform1f(gl.getUniformLocation(progStep, 'uFlow'), flowVal);
+    gl.uniform1f(gl.getUniformLocation(progStep, 'uTauD'), tauD);
+    gl.uniform1f(gl.getUniformLocation(progStep, 'uK3'), k3Val);
+    gl.uniform4f(gl.getUniformLocation(progStep, 'uLaunch'),
+      launch ? launch.x : 0, launch ? launch.y : 0, launch ? launch.dx : 0, launch ? launch.dy : 0);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, stateBuf[nxt].fb);
+    drawFull();
+
+    cur = nxt;
+    if (!isReset) stepCount++;
+  }
+
+  function renderDisplay() {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    gl.useProgram(progDisp);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, stateBuf[cur].tex);
+    gl.uniform1i(gl.getUniformLocation(progDisp, 'uState'), 0);
+    gl.uniform2f(gl.getUniformLocation(progDisp, 'uRes'), canvas.width, canvas.height);
+    gl.uniform1i(gl.getUniformLocation(progDisp, 'uView'), viewMode);
+    gl.uniform1i(gl.getUniformLocation(progDisp, 'uArrows'), showArrows ? 1 : 0);
+    gl.uniform1i(gl.getUniformLocation(progDisp, 'uMode'), mode);
+    drawFull();
+  }
+
+  function resetSim() {
+    stepCount = 0;
+    stepOnce(true, null);
+    renderDisplay();
+    if (stopped) startLoop();
+  }
+
+  function loop() {
+    if (stopped) return;
+    if (!paused) {
+      for (let i = 0; i < substeps; i++) {
+        stepOnce(false, i === 0 ? launchQueue : null);
+        if (i === 0) launchQueue = null;
+      }
+      renderDisplay();
+      statusTxt.textContent = `${stepCount} steps`;
+    }
+    rafId = requestAnimationFrame(loop);
+  }
+
+  function startLoop() {
+    stopped = false; paused = false;
+    stoppedOverlay.classList.add('hidden');
+    document.getElementById('btnPause').textContent = 'Pause';
+    document.getElementById('btnStop').textContent = 'Stop';
+    if (!rafId) rafId = requestAnimationFrame(loop);
+  }
+  function stopLoop() {
+    stopped = true; paused = false;
+    if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
+    stoppedOverlay.classList.remove('hidden');
+    document.getElementById('btnStop').textContent = 'Resume';
+    statusTxt.textContent = `Stopped · ${stepCount}`;
+  }
+
+  // UI Handlers
+  document.getElementById('btnPause').onclick = () => {
+    if (stopped) { startLoop(); return; }
+    paused = !paused;
+    document.getElementById('btnPause').textContent = paused ? 'Resume' : 'Pause';
+    statusTxt.textContent = (paused ? 'Paused · ' : '') + `${stepCount} steps`;
+  };
+  document.getElementById('btnStop').onclick = () => stopped ? startLoop() : stopLoop();
+  document.getElementById('btnReset').onclick = resetSim;
+
+  document.querySelectorAll('.spd-btn').forEach(btn => {
+    btn.onclick = () => {
+      substeps = parseInt(btn.dataset.spd, 10);
+      document.querySelectorAll('.spd-btn').forEach(b => {
+        b.className = 'spd-btn' + (b === btn ? ' active' : '');
+      });
+    };
+  });
+
+  document.querySelectorAll('.view-btn').forEach(btn => {
+    btn.onclick = () => {
+      viewMode = parseInt(btn.dataset.view, 10);
+      document.querySelectorAll('.view-btn').forEach(b => {
+        b.className = 'view-btn' + (b === btn ? ' active' : '');
+      });
+      renderDisplay();
+    };
+  });
+
+  document.querySelectorAll('.mode-btn').forEach(btn => {
+    btn.onclick = () => {
+      mode = parseInt(btn.dataset.mode, 10);
+      document.querySelectorAll('.mode-btn').forEach(b => {
+        b.className = 'mode-btn' + (b === btn ? ' active' : '');
+      });
+      renderDisplay();
+    };
+  });
+
+  document.querySelectorAll('.preset-btn').forEach(btn => {
+    btn.onclick = () => {
+      preset = parseInt(btn.dataset.preset, 10);
+      document.querySelectorAll('.preset-btn').forEach(b => {
+        b.className = 'preset-btn' + (b === btn ? ' active' : '');
+      });
+      resetSim();
+    };
+  });
+
+  const slRef = document.getElementById('slRef');
+  const slFlow = document.getElementById('slFlow');
+  const slTauD = document.getElementById('slTauD');
+  const slK3 = document.getElementById('slK3');
+  function syncSliders() {
+    refVal  = parseFloat(slRef.value);  document.getElementById('valRef').textContent  = refVal.toFixed(1);
+    flowVal = parseFloat(slFlow.value); document.getElementById('valFlow').textContent = flowVal.toFixed(2);
+    tauD    = parseFloat(slTauD.value); document.getElementById('valTauD').textContent = tauD.toFixed(0);
+    k3Val   = parseFloat(slK3.value);   document.getElementById('valK3').textContent   = k3Val.toFixed(2);
+  }
+  [slRef, slFlow, slTauD, slK3].forEach(el => el.oninput = syncSliders);
+
+  document.getElementById('btnArrows').onclick = () => {
+    showArrows = !showArrows;
+    document.getElementById('btnArrows').textContent = showArrows ? 'Arrows: On' : 'Arrows: Off';
+    renderDisplay();
+  };
+  document.getElementById('btnDefaults').onclick = () => {
+    slRef.value = '8.0'; slFlow.value = '2.20'; slTauD.value = '14'; slK3.value = '8.50';
+    syncSliders();
+  };
+
+  function ptrCell(e) {
+    const r = canvas.getBoundingClientRect();
+    let ux = (e.clientX - r.left) / r.width;
+    let uy = 1.0 - (e.clientY - r.top) / r.height;
+    if (viewMode === 2) { ux = (ux * 2) % 1; uy = (uy * 2) % 1; }
+    return { x: Math.max(0, Math.min(SIM_W - 1, ux * SIM_W)), y: Math.max(0, Math.min(SIM_H - 1, uy * SIM_H)) };
+  }
+  canvas.addEventListener('pointerdown', e => { canvas.setPointerCapture(e.pointerId); dragging = true; dragStart = ptrCell(e); });
+  canvas.addEventListener('pointerup', e => {
+    if (!dragging || !dragStart) return;
+    const end = ptrCell(e);
+    let dx = end.x - dragStart.x, dy = end.y - dragStart.y;
+    if (Math.hypot(dx, dy) < 1.5) { dx = 1.0; dy = 0.0; }
+    launchQueue = { x: dragStart.x, y: dragStart.y, dx, dy };
+    dragging = false; dragStart = null;
+    if (paused && !stopped) { stepOnce(false, launchQueue); launchQueue = null; renderDisplay(); }
+  });
+  canvas.addEventListener('pointercancel', () => { dragging = false; dragStart = null; });
+
+  // Export Shadertoy JSON with exact tuned mode & parameters baked in
+  document.getElementById('btnDownload').onclick = () => {
+    const commonCode = `// Purwins (1999) + Ignition-Free Attraction: Snell Refraction & Waterfall Flow
+// MODE:   0=OFF (Plain Purwins), 1=Opt1 Snell Refraction, 2=Opt2 Waterfall Flow, 3=Both
+// PRESET: 0=Closed Ring (8), 1=Convoy Test, 2=12-Glider Swarm, 3=Grazing Collision
+// VIEW:   0=Dip + Waterfall Arrows, 1=Classic Purwins HSV
+#define SIM_MODE ${mode}
+#define PRESET   ${preset}
+#define VIEW_MODE ${viewMode === 1 ? 1 : 0}
+#define SHOW_ARROWS ${showArrows ? 1 : 0}
+
+const ivec2 SZ       = ivec2(${SIM_W}, ${SIM_H});
+const float P_DA     = 0.00015;
+const float P_DB     = 0.00015;
+const float P_LAM    = 2.0;
+const float P_K1     = -6.92;
+const float P_TAU    = 48.0;
+const float P_DX     = 0.0095;
+const float P_DT     = 0.085;
+const float INV_6DX2 = 1.0 / (6.0 * P_DX * P_DX);
+const float A_REST   = -0.8438;
+const float E_DT     = ${E_DT.toFixed(7)};
+
+const float REF_STR  = ${refVal.toFixed(2)};
+const float FLOW_STR = ${flowVal.toFixed(2)};
+const float TAU_D    = ${tauD.toFixed(1)};
+const float P_K3     = ${k3Val.toFixed(3)};
+
+${KER_GLSL}
+
+ivec2 wrapC(ivec2 p) {
+    ivec2 m = p % SZ;
+    return ivec2(m.x < 0 ? m.x + SZ.x : m.x, m.y < 0 ? m.y + SZ.y : m.y);
+}
+vec4 fetchC(sampler2D ch, ivec2 p) { return texelFetch(ch, wrapC(p), 0); }
+
+void addGlider(vec2 p, vec2 cpos, float ang, inout float a, inout float b) {
+    vec2 d = p - cpos;
+    vec2 szf = vec2(SZ);
+    d -= szf * round(d / szf);
+    vec2 dir = vec2(cos(ang), sin(ang));
+    float ra = length(d), rb = length(d + 2.0 * dir);
+    a += 2.30 * exp(-(ra * ra) / (2.2 * 2.2));
+    b += 0.45 * exp(-(rb * rb) / (2.6 * 2.6));
+}
+
+vec4 initPreset(vec2 p) {
+    float a = A_REST, b = A_REST;
+    vec2 ctr = 0.5 * vec2(SZ);
+#if PRESET == 0
+    for (int g = 0; g < 8; g++) {
+        float th = float(g) * (6.2831853 / 8.0);
+        addGlider(p, ctr + 24.0 * vec2(cos(th), sin(th)), th + 1.5707963, a, b);
+    }
+#elif PRESET == 1
+    addGlider(p, vec2( 96.0, 64.0),  0.00, a, b);
+    addGlider(p, vec2( 76.0, 70.0),  0.00, a, b);
+    addGlider(p, vec2( 56.0, 58.0),  0.00, a, b);
+    addGlider(p, vec2(170.0, 96.0), -2.65, a, b);
+    addGlider(p, vec2(192.0, 88.0), -2.65, a, b);
+#elif PRESET == 2
+    vec2 szf = vec2(SZ);
+    for (int g = 0; g < 12; g++) {
+        float gf = float(g) + 0.5;
+        vec2 cp = fract(vec2(0.5) + gf * vec2(0.75487767, 0.56984029)) * szf;
+        addGlider(p, cp, float(g) * 2.39996323, a, b);
+    }
+#else
+    addGlider(p, vec2( 66.0, 62.0),  0.00, a, b);
+    addGlider(p, vec2(158.0, 67.0),  3.14159, a, b);
+    addGlider(p, vec2(110.0, 26.0),  1.5708, a, b);
+    addGlider(p, vec2(115.0,102.0), -1.5708, a, b);
+#endif
+    return vec4(a, b, A_REST, 0.0);
+}
+
+vec4 passBlurX(sampler2D chState, ivec2 p) {
+    vec4 s0 = fetchC(chState, p);
+    vec3 acc = K1D[0] * vec3(s0.z, s0.x, s0.w);
+    for (int k = 1; k <= 8; k++) {
+        vec4 sp = fetchC(chState, p + ivec2(k, 0));
+        vec4 sm = fetchC(chState, p - ivec2(k, 0));
+        acc += K1D[k] * (vec3(sp.z, sp.x, sp.w) + vec3(sm.z, sm.x, sm.w));
+    }
+    return vec4(acc, 1.0);
+}
+
+vec4 passStep(sampler2D chState, sampler2D chBlurX, ivec2 p, int frame, vec4 mouse, vec2 res, bool useMouse) {
+    if (frame == 0) return initPreset(vec2(p) + 0.5);
+    vec3 acc = K1D[0] * fetchC(chBlurX, p).xyz;
+    for (int k = 1; k <= 8; k++) {
+        acc += K1D[k] * (fetchC(chBlurX, p + ivec2(0, k)).xyz + fetchC(chBlurX, p - ivec2(0, k)).xyz);
+    }
+    vec4 sC = fetchC(chState, p);
+    vec4 sR = fetchC(chState, p + ivec2( 1, 0));
+    vec4 sL = fetchC(chState, p + ivec2(-1, 0));
+    vec4 sU = fetchC(chState, p + ivec2( 0, 1));
+    vec4 sD = fetchC(chState, p + ivec2( 0,-1));
+    vec4 crn = fetchC(chState, p + ivec2(1,1)) + fetchC(chState, p + ivec2(-1,1))
+             + fetchC(chState, p + ivec2(1,-1)) + fetchC(chState, p + ivec2(-1,-1));
+    vec2 lapAB = (4.0 * (sR.xy + sL.xy + sU.xy + sD.xy) + crn.xy - 20.0 * sC.xy) * INV_6DX2;
+    float ai = sC.x, bi = sC.y, ci = sC.z, di = sC.w;
+    float refS  = (SIM_MODE == 1) ? REF_STR  : ((SIM_MODE == 3) ? 0.55 * REF_STR  : 0.0);
+    float flowS = (SIM_MODE == 2) ? FLOW_STR : ((SIM_MODE == 3) ? 0.80 * FLOW_STR : 0.0);
+    float rLoc = clamp(1.0 / (1.0 + refS * max(di, 0.0)), 0.20, 1.0);
+    vec2 v = (flowS > 0.0) ? clamp(flowS * 0.5 * vec2(sR.w - sL.w, sU.w - sD.w), vec2(-0.30), vec2(0.30)) : vec2(0.0);
+    vec3 dfX = (v.x > 0.0) ? (sC.xyz - sL.xyz) : (sR.xyz - sC.xyz);
+    vec3 dfY = (v.y > 0.0) ? (sC.xyz - sD.xyz) : (sU.xyz - sC.xyz);
+    vec3 adv = -(v.x * dfX + v.y * dfY);
+    float da = rLoc * (P_DA * lapAB.x + P_LAM * ai - ai*ai*ai - bi - P_K3 * ci + P_K1);
+    float db = rLoc * ((P_DB * lapAB.y + ai - bi) / P_TAU);
+    float cFull = E_DT * acc.x + (1.0 - E_DT) * acc.y;
+    float aNext = clamp(ai + P_DT * da + adv.x, -3.5, 3.5);
+    float bNext = clamp(bi + P_DT * db + adv.y, -3.5, 3.5);
+    float cNext = clamp(ci + rLoc * (cFull - ci) + adv.z, -3.5, 3.5);
+    float decayD = exp(-P_DT / TAU_D);
+    float srcD = 0.5 * max(ai - A_REST, 0.0) + 2.5 * max(bi - A_REST, 0.0);
+    float dNext = clamp(decayD * acc.z + (1.0 - decayD) * srcD, 0.0, 2.0);
+    if (useMouse && mouse.z > 0.0) {
+        vec2 m0 = abs(mouse.zw) / max(res, vec2(1.0)) * vec2(SZ);
+        vec2 m1 = mouse.xy / max(res, vec2(1.0)) * vec2(SZ);
+        vec2 dm = m1 - m0;
+        if (length(dm) > 2.0 && length((vec2(p) + 0.5) - m1) < 10.0) {
+            addGlider(vec2(p) + 0.5, m1, atan(dm.y, dm.x), aNext, bNext);
+        }
+    }
+    return vec4(aNext, bNext, cNext, dNext);
+}`;
+
+    const mkInp = (ch, id, fp) => ({ channel: ch, type: 'texture', id, filepath: fp, sampler: { filter: 'nearest', wrap: 'clamp', vflip: 'true', srgb: 'false', internal: 'byte', anisotropy: 1 } });
+    const imgCode = `vec4 sampleBicubic(sampler2D ch, vec2 uv){vec2 p=fract(uv)*vec2(SZ);vec2 pf=floor(p-0.5)+0.5;vec2 f=p-pf,f2=f*f,f3=f2*f;vec2 w0=-0.5*f3+f2-0.5*f,w1=1.5*f3-2.5*f2+1.0,w2=-1.5*f3+2.0*f2+0.5*f,w3=0.5*f3-0.5*f2;ivec2 base=ivec2(floor(p-0.5));float wx[4]=float[4](w0.x,w1.x,w2.x,w3.x),wy[4]=float[4](w0.y,w1.y,w2.y,w3.y);vec4 sy=vec4(0.0);for(int j=-1;j<=2;j++){vec4 sx=vec4(0.0);for(int i=-1;i<=2;i++)sx+=wx[i+1]*fetchC(ch,base+ivec2(i,j));sy+=wy[j+1]*sx;}return sy;}\nvec3 hsv2rgb(vec3 c){vec3 p=abs(fract(c.xxx+vec3(0.0,2.0/3.0,1.0/3.0))*6.0-3.0);return c.z*mix(vec3(1.0),clamp(p-1.0,0.0,1.0),c.y);}\nfloat sdSeg(vec2 p,vec2 a,vec2 b){vec2 pa=p-a,ba=b-a;return length(pa-ba*clamp(dot(pa,ba)/max(dot(ba,ba),1e-6),0.0,1.0));}\nfloat arrowM(vec2 lp,vec2 dir,float mag){float hl=mix(0.12,0.36,mag),hd=mix(0.07,0.14,mag);vec2 s=vec2(-dir.y,dir.x),tip=dir*hl;float d=min(sdSeg(lp,-tip,tip),min(sdSeg(lp,tip,tip-dir*hd+s*hd*0.65),sdSeg(lp,tip,tip-dir*hd-s*hd*0.65)));return 1.0-smoothstep(0.035,0.075,d);}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){vec2 uv=fragCoord/max(iResolution.xy,vec2(1.0));vec4 st=sampleBicubic(iChannel0,uv);float a=st.x,c=st.z,d=st.w;\n#if VIEW_MODE == 1\nfloat t=clamp((a+1.5)/3.0,0.0,1.0);fragColor=vec4(hsv2rgb(vec3((1.0-t)*(2.0/3.0),0.92,0.95)),1.0);\n#else\nvec3 col=vec3(0.04,0.05,0.075);float dip=clamp(d*7.5,0.0,1.0);col=mix(col,vec3(0.03,0.28,0.62),smoothstep(0.04,0.55,dip)*0.85);col=mix(col,vec3(0.05,0.72,0.92),smoothstep(0.45,1.0,dip)*0.75);col=mix(col,vec3(0.55,0.18,0.82),smoothstep(0.10,0.95,clamp((c-A_REST)*10.0,0.0,1.0))*0.45);float core=smoothstep(-0.55,1.10,a);vec3 cc=mix(mix(vec3(0.95,0.18,0.06),vec3(1.0,0.82,0.24),smoothstep(0.25,0.78,core)),vec3(1.0,0.98,0.92),smoothstep(0.78,1.0,core));col=mix(col,cc,smoothstep(0.05,0.55,core));\n#if SHOW_ARROWS == 1 && SIM_MODE != 0\nvec2 ag=uv*(vec2(SZ)*0.20);ivec2 ac=ivec2(floor(ag))*5+2;vec2 gd=0.5*vec2(fetchC(iChannel0,ac+ivec2(1,0)).w-fetchC(iChannel0,ac-ivec2(1,0)).w,fetchC(iChannel0,ac+ivec2(0,1)).w-fetchC(iChannel0,ac-ivec2(0,1)).w);float mg=clamp(length(gd)*95.0,0.0,1.0);if(mg>0.10)col=mix(col,vec3(1.0,0.92,0.48),0.78*smoothstep(0.10,0.45,mg)*arrowM(fract(ag)-0.5,normalize(gd),mg));\n#endif\nfragColor=vec4(clamp(col,0.0,1.0),1.0);\n#endif\n}`;
+    const payload = {
+      ver: '0.1',
+      renderpass: [
+        { outputs: [], inputs: [], code: commonCode, name: 'Common', description: '', type: 'common' },
+        { outputs: [{ channel: 0, id: '4dfGRr' }], inputs: [mkInp(0, 'XdfGR8', '/media/previz/buffer03.png')], code: imgCode, name: 'Image', description: '', type: 'image' },
+        { outputs: [{ channel: 0, id: '4dXGR8' }], inputs: [mkInp(0, 'XdfGR8', '/media/previz/buffer03.png')],
+          code: `void mainImage(out vec4 fragColor,in vec2 fragCoord){ivec2 p=ivec2(floor(fragCoord));if(p.x>=SZ.x||p.y>=SZ.y){fragColor=vec4(0.0);return;}fragColor=passBlurX(iChannel0,p);}`, name: 'Buffer A', description: '', type: 'buffer' },
+        { outputs: [{ channel: 0, id: 'XsXGR8' }], inputs: [mkInp(0, 'XdfGR8', '/media/previz/buffer03.png'), mkInp(1, '4dXGR8', '/media/previz/buffer00.png')],
+          code: `void mainImage(out vec4 fragColor,in vec2 fragCoord){ivec2 p=ivec2(floor(fragCoord));if(p.x>=SZ.x||p.y>=SZ.y){fragColor=vec4(0.0);return;}fragColor=passStep(iChannel0,iChannel1,p,iFrame,iMouse,iResolution.xy,true);}`, name: 'Buffer B', description: '', type: 'buffer' },
+        { outputs: [{ channel: 0, id: '4sXGR8' }], inputs: [mkInp(0, 'XsXGR8', '/media/previz/buffer01.png')],
+          code: `void mainImage(out vec4 fragColor,in vec2 fragCoord){ivec2 p=ivec2(floor(fragCoord));if(p.x>=SZ.x||p.y>=SZ.y){fragColor=vec4(0.0);return;}fragColor=passBlurX(iChannel0,p);}`, name: 'Buffer C', description: '', type: 'buffer' },
+        { outputs: [{ channel: 0, id: 'XdfGR8' }], inputs: [mkInp(0, 'XsXGR8', '/media/previz/buffer01.png'), mkInp(1, '4sXGR8', '/media/previz/buffer02.png')],
+          code: `void mainImage(out vec4 fragColor,in vec2 fragCoord){ivec2 p=ivec2(floor(fragCoord));if(p.x>=SZ.x||p.y>=SZ.y){fragColor=vec4(0.0);return;}fragColor=passStep(iChannel0,iChannel1,p,iFrame,iMouse,iResolution.xy,false);}`, name: 'Buffer D', description: '', type: 'buffer' },
+      ],
+      flags: { mFlagVR:false, mFlagWebcam:false, mFlagSoundInput:false, mFlagSoundOutput:false, mFlagKeyboard:false, mFlagMultipass:true, mFlagMusicStream:false, mFlagVolume:false, mFlagGamepad:false },
+      info: { id:'PurwRW', date_published:0, date_created:1797458000, viewed:1, name:'Purwins + Snell Refraction & Waterfall Flow', username:'Chimel', description:'4-Gate verified Purwins (1999) non-merging solitons + ignition-free attraction via Snell Refraction (Opt 1) and Waterfall Inflow Advection (Opt 2).', likes:0, published:0, flags:32, ai_disclosure:0, license:0, usePreview:0, tags:['purwins','solitons','refraction','waterfall','reactiondiffusion'], hasliked:0, parentid:'', parentname:'' }
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `purwins_refract_waterfall_mode${mode}.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  };
+
+  window.addEventListener('themechange', renderDisplay);
+  syncSliders();
+  resetSim();
+  startLoop();
+})();
+</script>
+</body>
+</html>
