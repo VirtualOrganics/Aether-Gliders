@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Aether-Gliders — Visual Anatomy (Pure Stiff GP Dense Aether Arch)</title>
+  <style>
+    
+  :root {
+    --background: #0b0e14;
+    --card: #131822;
+    --card-hi: #1b2333;
+    --card-border: #263044;
+    --border: #263044;
+    --foreground: #e6ecf5;
+    --muted-foreground: #8b9bb4;
+    --primary: #38bdf8;
+    --primary-foreground: #07121c;
+    --error: #f87171;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 18px;
+    background: var(--background); color: var(--foreground);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-size: 13px; line-height: 1.45;
+  }
+  .wrap { max-width: 1120px; margin: 0 auto; }
+  .nav {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 10px; padding-bottom: 12px; margin-bottom: 14px; border-bottom: 1px solid var(--border);
+  }
+  .nav-links { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .nav-links a {
+    color: var(--muted-foreground); text-decoration: none; font-size: 12px;
+    padding: 4px 10px; border-radius: 6px; border: 1px solid var(--border); background: var(--card);
+    transition: background 0.12s, color 0.12s, border-color 0.12s;
+  }
+  .nav-links a:hover { background: var(--card-hi); color: var(--foreground); }
+  .nav-links a.active {
+    background: var(--primary); color: var(--primary-foreground);
+    border-color: var(--primary); font-weight: 600;
+  }
+  h1 { margin: 0; font-size: 18px; font-weight: 600; letter-spacing: -0.01em; }
+  .sub { color: var(--muted-foreground); font-size: 12px; margin-top: 2px; }
+  .bar {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 8px; padding-bottom: 10px; margin-bottom: 10px; border-bottom: 1px solid var(--border);
+    font-size: 12px;
+  }
+  .bar-bottom {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 10px; padding-top: 10px; font-size: 12px;
+  }
+  .grp { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  button {
+    background: var(--card); color: var(--foreground); border: 1px solid var(--border);
+    border-radius: 6px; padding: 5px 10px; font-size: 12px; cursor: pointer;
+    font-family: inherit; transition: background 0.12s, opacity 0.12s;
+  }
+  button:hover { background: var(--card-hi); }
+  button.is-active {
+    background: var(--primary); color: var(--primary-foreground);
+    border-color: var(--primary); font-weight: 600;
+  }
+  button.is-active:hover { opacity: 0.92; background: var(--primary); }
+  button.is-muted { color: var(--muted-foreground); }
+  .canvas-box {
+    position: relative; width: 100%; height: min(68vh, 600px); min-height: 360px;
+    border-radius: 8px; overflow: hidden; border: 1px solid var(--border); background: #000;
+  }
+  canvas { touch-action: none; display: block; width: 100%; height: 100%; }
+  #glCanvas { cursor: crosshair; }
+  #ovCanvas { position: absolute; inset: 0; pointer-events: none; }
+  #hudTop {
+    position: absolute; top: 10px; left: 10px; pointer-events: none;
+    padding: 4px 9px; border-radius: 6px; font-size: 12px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-variant-numeric: tabular-nums;
+    background: rgba(19, 24, 34, 0.86); color: var(--foreground); border: 1px solid var(--border);
+  }
+  #errBox {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    padding: 16px; font-size: 12px; background: var(--card); color: var(--error);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  .hidden { display: none !important; }
+  label.sl { display: inline-flex; align-items: center; gap: 6px; color: var(--muted-foreground); }
+  input[type="range"] { width: 92px; height: 4px; accent-color: var(--primary); cursor: pointer; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-variant-numeric: tabular-nums; }
+  .foot {
+    margin-top: 14px; padding: 12px 14px; border-radius: 8px;
+    background: var(--card); border: 1px solid var(--border);
+    color: var(--muted-foreground); font-size: 12px; line-height: 1.55;
+  }
+  .foot code { color: var(--foreground); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .foot a { color: var(--primary); text-decoration: none; }
+  .foot a:hover { text-decoration: underline; }
+
+    svg text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    .svg-card { padding: 14px; border-radius: 10px; background: var(--card); border: 1px solid var(--border); }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <div class="nav">
+    <div>
+      <h1>Visual Anatomy — Pure Stiff GP Dense Aether Arch</h1>
+      <div class="sub">Cross-section of ρ = |ψ|² &amp; superfluid recirculation v = ∇θ · 2D → 3D cap-shell revolution</div>
+    </div>
+    <div class="nav-links"><a href="index.html">1. Purwins + Waterfall</a><a href="nls_wave_bullets.html">2. NLS Wave-Bullets</a><a href="dense_aether_gp.html">3. Dense Stiff Aether (GP)</a><a href="dense_aether_anatomy.html" class="active">GP Anatomy</a><a href="https://github.com/VirtualOrganics/Aether-Gliders" target="_blank" rel="noopener">GitHub ↗</a></div>
+  </div>
+  <div class="svg-card">
+    <svg viewBox="0 0 820 416" class="w-full h-auto block" style="width:100%;height:auto;display:block;">
+      <defs>
+        <radialGradient id="gBow" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#fb923c" stop-opacity="0.72"/>
+          <stop offset="55%" stop-color="#f97316" stop-opacity="0.30"/>
+          <stop offset="100%" stop-color="#f97316" stop-opacity="0"/>
+        </radialGradient>
+        <radialGradient id="gTipTop" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#ffffff" stop-opacity="1"/>
+          <stop offset="32%" stop-color="#f472b6" stop-opacity="0.92"/>
+          <stop offset="68%" stop-color="#06b6d4" stop-opacity="0.45"/>
+          <stop offset="100%" stop-color="#06b6d4" stop-opacity="0"/>
+        </radialGradient>
+        <radialGradient id="gTipBot" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#ffffff" stop-opacity="1"/>
+          <stop offset="32%" stop-color="#22d3ee" stop-opacity="0.92"/>
+          <stop offset="68%" stop-color="#3b82f6" stop-opacity="0.45"/>
+          <stop offset="100%" stop-color="#3b82f6" stop-opacity="0"/>
+        </radialGradient>
+        <radialGradient id="gArchHalo" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.48"/>
+          <stop offset="65%" stop-color="#2563eb" stop-opacity="0.22"/>
+          <stop offset="100%" stop-color="#2563eb" stop-opacity="0"/>
+        </radialGradient>
+        <marker id="aGold" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+          <path d="M0,1 L9,5 L0,9 z" fill="#f59e0b"/>
+        </marker>
+        <marker id="aCyan" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+          <path d="M0,1 L9,5 L0,9 z" fill="#38bdf8"/>
+        </marker>
+        <marker id="aPink" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+          <path d="M0,1 L9,5 L0,9 z" fill="#f472b6"/>
+        </marker>
+        <marker id="aGreen" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+          <path d="M0,1 L9,5 L0,9 z" fill="#34d399"/>
+        </marker>
+        <marker id="aWhite" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto">
+          <path d="M0,1 L9,5 L0,9 z" fill="#e2e8f0"/>
+        </marker>
+      </defs>
+
+      <!-- Header -->
+      <text x="10" y="18" font-size="13" font-weight="700" fill="var(--foreground)">Visual Anatomy — Pure Stiff GP Dense Aether Arch (ρ_bg = 1.000, g = 1.4, E = 100.0%)</text>
+      <text x="810" y="18" text-anchor="end" font-size="11.5" fill="var(--muted-foreground)">True C/WebGL2 cross-section · moving right (→)</text>
+
+      <!-- ============================================================== -->
+      <!-- LEFT PANEL: TRUE-TO-SIM ANATOMY OF 1 JONES-ROBERTS ARCH        -->
+      <!-- ============================================================== -->
+      <rect x="6" y="28" width="468" height="382" rx="10" fill="var(--card)" stroke="var(--card-border)" stroke-width="1"/>
+      <text x="22" y="49" font-size="12.5" font-weight="700" fill="var(--foreground)">Single Autonomous Arch (Quiet Outer Sea: ρ = 1.00 ± 0.009)</text>
+
+      <!-- Background subtle grid representing uniform super-dense stiff Aether -->
+      <rect x="20" y="58" width="440" height="278" rx="8" fill="var(--background)" stroke="var(--card-border)" stroke-width="1"/>
+      <g stroke="var(--card-border)" stroke-width="0.6" opacity="0.45">
+        <line x1="20" y1="127" x2="460" y2="127"/><line x1="20" y1="197" x2="460" y2="197"/><line x1="20" y1="267" x2="460" y2="267"/>
+        <line x1="130" y1="58" x2="130" y2="336"/><line x1="240" y1="58" x2="240" y2="336"/><line x1="350" y1="58" x2="350" y2="336"/>
+      </g>
+
+      <!-- 1. REAR COMPRESSION LOBE (+++ rho > 1.04 where returning waterfalls meet!) -->
+      <ellipse cx="166" cy="197" rx="44" ry="30" fill="url(#gBow)"/>
+      <!-- 2. FRONT BOW COMPRESSION LOBE (+++ rho > 1.04 pushed ahead of arch!) -->
+      <ellipse cx="322" cy="197" rx="48" ry="34" fill="url(#gBow)"/>
+
+      <!-- 3. CURVED RAREFACTION ARCH BRIDGE (ooo rho ~ 0.45-0.65) -->
+      <ellipse cx="244" cy="197" rx="46" ry="74" fill="url(#gArchHalo)"/>
+      <path d="M 234 128 Q 268 197 234 266" fill="none" stroke="#38bdf8" stroke-width="24" stroke-linecap="round" stroke-opacity="0.34"/>
+      <path d="M 234 128 Q 266 197 234 266" fill="none" stroke="#7dd3fc" stroke-width="11" stroke-linecap="round" stroke-opacity="0.72"/>
+
+      <!-- 4. TWO COUNTER-ROTATING FLANK WATERFALL CORES (## rho -> 0 at top & bottom tips!) -->
+      <!-- Top tip: +1 Counter-Clockwise whirl -->
+      <circle cx="236" cy="134" r="24" fill="url(#gTipTop)"/>
+      <circle cx="236" cy="134" r="6" fill="#fff" stroke="#f472b6" stroke-width="1.8"/>
+      <!-- Bottom tip: -1 Clockwise whirl -->
+      <circle cx="236" cy="260" r="24" fill="url(#gTipBot)"/>
+      <circle cx="236" cy="260" r="6" fill="#fff" stroke="#22d3ee" stroke-width="1.8"/>
+
+      <!-- 5. ACTUAL SUPERFLUID RECIRCULATION STREAMLINES (v = grad(theta)) -->
+      <!-- Top waterfall loop: splits from front bow, wraps OVER top tip, cascades into rear push! -->
+      <path d="M 308 172 C 304 106, 260 88, 224 96 C 186 104, 168 136, 174 176"
+            fill="none" stroke="#f472b6" stroke-width="2.2" marker-end="url(#aPink)"/>
+      <path d="M 276 154 C 272 114, 244 106, 218 114 C 198 122, 192 146, 198 174"
+            fill="none" stroke="#f472b6" stroke-width="1.6" stroke-dasharray="4 3" marker-end="url(#aPink)"/>
+
+      <!-- Bottom waterfall loop: splits from front bow, wraps UNDER bottom tip, cascades into rear push! -->
+      <path d="M 308 222 C 304 288, 260 306, 224 298 C 186 290, 168 258, 174 218"
+            fill="none" stroke="#38bdf8" stroke-width="2.2" marker-end="url(#aCyan)"/>
+      <path d="M 276 240 C 272 280, 244 288, 218 280 C 198 272, 192 248, 198 220"
+            fill="none" stroke="#38bdf8" stroke-width="1.6" stroke-dasharray="4 3" marker-end="url(#aCyan)"/>
+
+      <!-- FAST FORWARD JET threading straight through the center of the arch! -->
+      <line x1="184" y1="197" x2="296" y2="197" stroke="#f59e0b" stroke-width="3.2" marker-end="url(#aGold)"/>
+      <line x1="202" y1="183" x2="278" y2="183" stroke="#fbbf24" stroke-width="1.7" stroke-opacity="0.85" marker-end="url(#aGold)"/>
+      <line x1="202" y1="211" x2="278" y2="211" stroke="#fbbf24" stroke-width="1.7" stroke-opacity="0.85" marker-end="url(#aGold)"/>
+
+      <!-- Span dimension bracket (left of tips) showing locked finite span! -->
+      <line x1="236" y1="134" x2="236" y2="260" stroke="#34d399" stroke-width="1.2" stroke-dasharray="3 3"/>
+      <text x="114" y="100" text-anchor="middle" font-size="11.5" font-weight="700" fill="#f472b6">③ Top Flank Waterfall</text>
+      <text x="114" y="114" text-anchor="middle" font-size="11" fill="var(--muted-foreground)">+1 CCW core (ρ → 0)</text>
+
+      <text x="114" y="294" text-anchor="middle" font-size="11.5" font-weight="700" fill="#22d3ee">③ Bottom Waterfall</text>
+      <text x="114" y="308" text-anchor="middle" font-size="11" fill="var(--muted-foreground)">−1 CW core (ρ → 0)</text>
+
+      <text x="386" y="152" text-anchor="middle" font-size="11.5" font-weight="700" fill="#fb923c">① Front Bow</text>
+      <text x="386" y="166" text-anchor="middle" font-size="11" fill="#fb923c">ρ &gt; 1.04 (+++)</text>
+      <text x="386" y="180" text-anchor="middle" font-size="10.5" fill="var(--muted-foreground)">splits flow to flanks</text>
+
+      <text x="90" y="192" text-anchor="middle" font-size="11.5" font-weight="700" fill="#fb923c">④ Rear Push</text>
+      <text x="90" y="206" text-anchor="middle" font-size="11" fill="#fb923c">ρ &gt; 1.04 (+++)</text>
+      <text x="90" y="220" text-anchor="middle" font-size="10.5" fill="var(--muted-foreground)">waterfalls meet</text>
+
+      <text x="382" y="246" text-anchor="middle" font-size="11.5" font-weight="700" fill="#7dd3fc">② Arch Waist</text>
+      <text x="382" y="260" text-anchor="middle" font-size="11" fill="var(--muted-foreground)">ρ ≈ 0.5 dip + fast jet</text>
+      <text x="382" y="274" text-anchor="middle" font-size="11" font-weight="600" fill="#f59e0b">V ∝ 1 / span</text>
+
+      <!-- Bottom takeaway strip inside left card -->
+      <text x="22" y="357" font-size="11.5" font-weight="700" fill="#34d399">Locked Finite Span (span ≈ 5.0, asp ≈ 3.0) — Zero Radiation Drag (V &lt; c_s = √g)</text>
+      <text x="22" y="374" font-size="11.5" fill="var(--muted-foreground)">• ±1 tip cores pin the arch width forever (cannot stretch into a Barkley ribbon).</text>
+      <text x="22" y="391" font-size="11.5" fill="var(--muted-foreground)">• Why Quiet Sponge killed it: damping |ρ−1|&lt;0.25 ate the ①/④ compression lobes!</text>
+
+      <!-- ============================================================== -->
+      <!-- RIGHT PANEL: 3 INTERACTIONS & 2D -> 3D GEOMETRY                -->
+      <!-- ============================================================== -->
+      <!-- Card R1: Leapfrog Drafting -->
+      <rect x="486" y="28" width="328" height="120" rx="10" fill="var(--card)" stroke="var(--card-border)" stroke-width="1"/>
+      <text x="500" y="48" font-size="12.5" font-weight="700" fill="#34d399">A. Trailing Slipstream → Leapfrogging</text>
+      <text x="500" y="64" font-size="11" fill="var(--muted-foreground)">Rear arch narrows &amp; speeds up inside leader's forward jet</text>
+
+      <!-- Leader Arch (widens!) -->
+      <path d="M 628 76 Q 648 104 628 132" fill="none" stroke="#38bdf8" stroke-width="5" stroke-linecap="round"/>
+      <circle cx="628" cy="76" r="5" fill="#f472b6"/><circle cx="628" cy="132" r="5" fill="#22d3ee"/>
+      <!-- Follower Arch (narrower, shooting through center jet!) -->
+      <path d="M 564 90 Q 580 104 564 118" fill="none" stroke="#7dd3fc" stroke-width="4.5" stroke-linecap="round"/>
+      <circle cx="564" cy="90" r="4.5" fill="#f472b6"/><circle cx="564" cy="118" r="4.5" fill="#22d3ee"/>
+      <!-- Jet & leapfrog path arrows -->
+      <line x1="582" y1="104" x2="668" y2="104" stroke="#f59e0b" stroke-width="2.4" marker-end="url(#aGold)"/>
+      <text x="742" y="96" text-anchor="middle" font-size="11" font-weight="600" fill="#f59e0b">narrower = faster!</text>
+      <text x="742" y="112" text-anchor="middle" font-size="10.5" fill="var(--muted-foreground)">slips cleanly through</text>
+      <text x="742" y="126" text-anchor="middle" font-size="10.5" fill="var(--muted-foreground)">then swaps roles</text>
+
+      <!-- Card R2: 90-degree Head-On Partner Swap -->
+      <rect x="486" y="158" width="328" height="120" rx="10" fill="var(--card)" stroke="var(--card-border)" stroke-width="1"/>
+      <text x="500" y="178" font-size="12.5" font-weight="700" fill="#f59e0b">B. Head-On Collision → 90° Partner Swap</text>
+      <text x="500" y="194" font-size="11" fill="var(--muted-foreground)">Top +/− cores re-pair upward, bottom −/+ downward (zero merge)</text>
+
+      <!-- Incoming Left & Right arches -->
+      <circle cx="556" cy="218" r="5" fill="#f472b6"/>
+      <circle cx="556" cy="252" r="5" fill="#22d3ee"/>
+      <line x1="566" y1="235" x2="592" y2="235" stroke="#f59e0b" stroke-width="2" marker-end="url(#aGold)"/>
+
+      <circle cx="634" cy="218" r="5" fill="#22d3ee"/>
+      <circle cx="634" cy="252" r="5" fill="#f472b6"/>
+      <line x1="624" y1="235" x2="598" y2="235" stroke="#f59e0b" stroke-width="2" marker-end="url(#aGold)"/>
+
+      <!-- Outgoing UP & DOWN re-paired arches -->
+      <path d="M 595 224 L 595 202" fill="none" stroke="#34d399" stroke-width="2.2" marker-end="url(#aGreen)"/>
+      <path d="M 595 246 L 595 268" fill="none" stroke="#34d399" stroke-width="2.2" marker-end="url(#aGreen)"/>
+
+      <text x="730" y="222" text-anchor="middle" font-size="11" font-weight="700" fill="#34d399">Exact 90° elastic</text>
+      <text x="730" y="238" text-anchor="middle" font-size="11" font-weight="700" fill="#34d399">scatter (n = 2)</text>
+      <text x="730" y="255" text-anchor="middle" font-size="10.5" fill="var(--muted-foreground)">Acoustic ripple: 1.5%</text>
+
+      <!-- Card R3: Exact 3D Extension (2D Arch -> 3D Curved Cap-Shell / Vortex Ring) -->
+      <rect x="486" y="288" width="328" height="122" rx="10" fill="var(--card)" stroke="#38bdf8" stroke-width="1.4"/>
+      <text x="500" y="308" font-size="12.5" font-weight="700" fill="#38bdf8">C. Exact 3D Extension → Curved Cap-Shell Ring</text>
+      <text x="500" y="324" font-size="11" fill="var(--muted-foreground)">Revolving the 2D arch around its axis gives your 3D Aether-Shell!</text>
+
+      <!-- 3D oblique perspective of curved rarefaction cap-shell + continuous flank rim ring -->
+      <!-- Back half of ring -->
+      <ellipse cx="578" cy="368" rx="18" ry="30" fill="none" stroke="#22d3ee" stroke-width="3.5" stroke-opacity="0.45"/>
+      <!-- Curved 3D cap-shell dome bulging forward (+x) -->
+      <path d="M 578 338 C 614 342, 616 394, 578 398 C 590 382, 590 354, 578 338 Z"
+            fill="#38bdf8" fill-opacity="0.34" stroke="#7dd3fc" stroke-width="1.6"/>
+      <!-- Front half of continuous vortex rim -->
+      <path d="M 578 338 A 18 30 0 0 1 578 398" fill="none" stroke="#f472b6" stroke-width="4" stroke-linecap="round"/>
+      <!-- Through-hole forward jet -->
+      <line x1="542" y1="368" x2="626" y2="368" stroke="#f59e0b" stroke-width="2.4" marker-end="url(#aGold)"/>
+      <text x="722" y="352" text-anchor="middle" font-size="11" font-weight="600" fill="var(--foreground)">2D tips → 3D closed rim</text>
+      <text x="722" y="368" text-anchor="middle" font-size="11" fill="var(--muted-foreground)">Flow loops through center</text>
+      <text x="722" y="384" text-anchor="middle" font-size="11" fill="#38bdf8">("Apple" / 3D Aether-Shell)</text>
+      <text x="722" y="400" text-anchor="middle" font-size="10.5" fill="#34d399">Zero 3D self-drag!</text>
+    </svg>
+  </div>
+</div>
+</body>
+</html>

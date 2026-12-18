@@ -76,11 +76,26 @@
   .link-btn:hover { background: none; text-decoration: underline; }
   a { color: var(--primary); text-decoration: none; }
   a:hover { text-decoration: underline; }
+  .nav-links { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 12px; }
+  .nav-links a {
+    color: var(--muted); text-decoration: none; font-size: 12px;
+    padding: 4px 10px; border-radius: 6px; border: 1px solid var(--border); background: var(--card);
+    transition: background 0.12s, color 0.12s;
+  }
+  .nav-links a:hover { background: var(--card-hi); color: var(--fg); text-decoration: none; }
+  .nav-links a.active { background: var(--primary); color: var(--primary-fg); border-color: var(--primary); font-weight: 600; }
   .c-core { color: #fb923c; } .c-dip { color: #38bdf8; } .c-buf { color: #c084fc; } .c-arr { color: #fcd34d; }
 </style>
 </head>
 <body>
 <div class="wrap">
+  <div class="nav-links">
+    <a href="index.html" class="active">1. Purwins + Waterfall</a>
+    <a href="nls_wave_bullets.html">2. NLS Wave-Bullets</a>
+    <a href="dense_aether_gp.html">3. Dense Stiff Aether (GP)</a>
+    <a href="dense_aether_anatomy.html">GP Anatomy</a>
+    <a href="https://github.com/VirtualOrganics/Aether-Gliders" target="_blank" rel="noopener">GitHub ↗</a>
+  </div>
   <header>
     <div>
       <h1>Aether-Gliders — Purwins Solitons + Refraction &amp; Waterfall Flow</h1>

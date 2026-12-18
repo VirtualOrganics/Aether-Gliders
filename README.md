@@ -2,8 +2,12 @@
 
 Interactive WebGL2 (`RGBA32F`) continuum PDE laboratory and Shadertoy exports exploring **non-merging dissipative solitons with ignition-free attraction** — combining the 3-component **Schenk–Purwins (1999)** reaction-diffusion glider baseline with a 4th long-range excavated **Dip / Cold-Lens** field driving **Snell Refraction** and **Waterfall Inflow Advection**.
 
-> **Live Demo (GitHub Pages):** https://virtualorganics.github.io/Aether-Gliders/
-> *(Requires WebGL2 + `EXT_color_buffer_float`; supports live ON/OFF ablation, Click+Drag glider launching, Pause / Stop 0% GPU, and direct Shadertoy `.json` export.)*
+> **Live Demos (GitHub Pages):**
+> 1. **Purwins + Snell Refraction & Waterfall Flow:** https://virtualorganics.github.io/Aether-Gliders/
+> 2. **2D Saturable NLS + Unwalled Nonlocal Medium Well (`Wave Re(ψ)`):** https://virtualorganics.github.io/Aether-Gliders/nls_wave_bullets.html
+> 3. **2D Dense Stiff Aether (`Pure Stiff GP` / Jones–Roberts Rarefaction Arches):** https://virtualorganics.github.io/Aether-Gliders/dense_aether_gp.html ([Visual Anatomy Diagram](https://virtualorganics.github.io/Aether-Gliders/dense_aether_anatomy.html))
+>
+> *(Requires WebGL2 + `EXT_color_buffer_float`; supports live ON/OFF ablation, Click+Drag launching, Pause / Stop 0% GPU.)*
 
 ---
 
@@ -48,7 +52,10 @@ Every mechanism was verified in standalone compiled C (`192×128` periodic torus
 
 | File | Description |
 |---|---|
-| [`index.html`](index.html) | Standalone interactive WebGL2 (`RGBA32F`) lab (`224×128`, `4× / 10× / 20×` speed, Click+Drag launcher, live `.json` exporter) |
+| [`index.html`](index.html) | Standalone interactive WebGL2 (`RGBA32F`) Purwins + Refraction & Waterfall lab (`224×128`, `4× / 10× / 20×` speed, Click+Drag launcher, live `.json` exporter) |
+| [`nls_wave_bullets.html`](nls_wave_bullets.html) | 2D Saturable NLS + instantaneous symmetric nonlocal medium well `Φ` (`256²` split-step unitary WebGL2, zero self-drag 6-Ring & Binary orbits without painted tracks, `Phase + Φ / Intensity / Wave Re(ψ)` views) |
+| [`dense_aether_gp.html`](dense_aether_gp.html) | 2D Dense Stiff Aether (`Pure Stiff GP`: $i\partial_t\psi = -\frac{1}{2}\nabla^2\psi + g(|\psi|^2 - 1)\psi$ on $\rho = 1$, DC-normalized 13-tap Fresnel kernel, `Quiet Sponge: OFF` by default for 100% energy conservation, `Smooth Push / Leapfrog / 90° Head-On / Grazing / 8-Swarm`) |
+| [`dense_aether_anatomy.html`](dense_aether_anatomy.html) | Visual anatomy SVG diagram of a `Pure Stiff GP` Jones–Roberts arch (front/rear compression lobes, $\pm 1$ flank recirculation, leapfrogging, 90° partner swap, and 2D→3D cap-shell revolution) |
 | [`shadertoy/purwins_refract_waterfall_fast_6x.json`](shadertoy/purwins_refract_waterfall_fast_6x.json) | **Fast Shadertoy Edition (`~6.4×` native speed):** runs **4 complete PDE steps/frame** (`Buffer A → B → C → D`) at `DT = 0.135` using a single-pass 81-tap stride-3 circular Gaussian for `(c, a)` and 29-tap stride-2 kernel for `d` (`FLOW_STR = 1.75`, 4-Gate verified: `Ring R = 23.3, +124°`). |
 | [`shadertoy/purwins_refract_waterfall_2x.json`](shadertoy/purwins_refract_waterfall_2x.json) | Exact separable X/Y blur Shadertoy edition (`2` PDE steps/frame at `DT = 0.085`). |
 
